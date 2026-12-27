@@ -27,6 +27,7 @@
         type RunState,
     } from '@/lib/runs';
     import { renderTutorMarkdown } from '@/lib/tutor-markdown';
+    import { playCorrectSound } from '@/lib/sound';
     import { cn } from '@/lib/utils';
     import type { Difficulty, PracticeProblem } from '@/types/practice';
 
@@ -190,7 +191,9 @@
                 files: files.map((f) => ({ name: f.name, content: code[f.name] ?? '' })),
                 onState: (state) => {
                     run = state;
-                    if (isFinal(state) && check) onfinal?.(state);
+                    if (!isFinal(state) || !check) return;
+                    if (state.status === 'passed') playCorrectSound();
+                    onfinal?.(state);
                 },
             });
         } catch (error) {

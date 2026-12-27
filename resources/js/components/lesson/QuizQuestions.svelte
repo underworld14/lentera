@@ -6,6 +6,7 @@
     import { Button } from '@/components/ui/button';
     import * as Card from '@/components/ui/card';
     import { checkQuizAnswer } from '@/lib/quiz';
+    import { playCorrectSound } from '@/lib/sound';
     import { cn } from '@/lib/utils';
     import type { QuizQuestion } from '@/types/course';
 
@@ -80,6 +81,7 @@
         try {
             const right = await checkQuizAnswer(lessonUrl, question, option);
             answers[question] = { option, status: right ? 'correct' : 'wrong' };
+            if (right) playCorrectSound();
         } catch {
             answers[question] = { option, status: 'error' };
         }

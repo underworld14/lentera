@@ -4,9 +4,11 @@
 
     import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.svelte';
     import { Button } from '@/components/ui/button';
+    import { Checkbox } from '@/components/ui/checkbox';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
     import AppLayout from '@/layouts/AppLayout.svelte';
+    import { playCompletionSound, setSoundOn, soundOn } from '@/lib/sound';
 
     interface CLITokenRow {
         id: number;
@@ -30,6 +32,13 @@
               ]
             : [],
     );
+    let sound = $state(soundOn());
+
+    function changeSound(on: boolean) {
+        setSoundOn(on);
+        if (on) playCompletionSound(false);
+    }
+
     let copiedCommand = $state<string | null>(null);
     let commandTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -84,6 +93,17 @@
 <AppLayout width="max-w-[712px]">
     <div class="flex flex-col gap-5">
         <h1 class="text-[32px] leading-tight font-semibold tracking-[-0.02em]">Settings</h1>
+
+        <section aria-labelledby="sound" class="rounded-xl bg-card px-6 py-[18px] shadow-sm">
+            <h2 id="sound" class="text-base font-semibold">Sound</h2>
+            <Label
+                for="completion-sound"
+                class="mt-3 flex min-h-11 items-center gap-3 border-t pt-3 text-sm font-medium"
+            >
+                <Checkbox id="completion-sound" bind:checked={sound} onCheckedChange={changeSound} />
+                Play a sound for correct answers and completed lessons
+            </Label>
+        </section>
 
         {#if setupSteps.length > 0}
             <section aria-labelledby="cli-install" class="rounded-xl bg-card px-6 pt-[18px] pb-6 shadow-sm">

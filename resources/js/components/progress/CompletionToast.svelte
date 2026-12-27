@@ -2,6 +2,7 @@
     import { Check, X } from '@lucide/svelte';
 
     import LanternMascot from '@/components/shell/LanternMascot.svelte';
+    import { playCompletionSound } from '@/lib/sound';
     import { cn } from '@/lib/utils';
     import type { Completion, DailyProgress } from '@/types/progress';
 
@@ -31,6 +32,10 @@
             progress.todayXp - completion.xp < progress.goalXp,
     );
     let goalShown = $derived(goalMet);
+
+    $effect(() => {
+        if (completion) playCompletionSound(!!completion.chapter);
+    });
 
     let paused = $state(false);
     let region = $state<HTMLElement | null>(null);

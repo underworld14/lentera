@@ -44,6 +44,7 @@
         type RunMode,
         type RunState,
     } from '@/lib/runs';
+    import { playCorrectSound } from '@/lib/sound';
     import { cn } from '@/lib/utils';
     import type { CourseChapter, LessonLink, LessonVideo, QuizQuestion } from '@/types/course';
     import type { Completion } from '@/types/progress';
@@ -306,6 +307,8 @@
                     if (state.completion && state.completed) {
                         completion = state.completion;
                         router.reload({ only: ['progress', 'lesson'] });
+                    } else if (mode === 'submit' && state.status === 'passed') {
+                        playCorrectSound();
                     }
                 },
             });

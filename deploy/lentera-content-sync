@@ -19,7 +19,7 @@ work=$(mktemp -d /srv/lentera/new.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 rclone copyto "${remote}content.tar.gz" "$work/content.tar.gz"
 (cd "$work" && echo "$want" | sha256sum --check --quiet)
-tar -xzf "$work/content.tar.gz" -C "$work" --no-same-owner
+tar -xzf "$work/content.tar.gz" -C "$work" --no-same-owner --warning=no-unknown-keyword
 chmod 0755 "$work"
 chmod -R u=rwX,go=rX "$work/materials"
 

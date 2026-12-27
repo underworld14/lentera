@@ -7,11 +7,11 @@
 #
 # Environment:
 #   MATERIALS        the materials folder (default: materials)
-#   CONTENT_REMOTE   the rclone folder (default: gdrive:lentera-content)
+#   CONTENT_REMOTE   the rclone folder (default: :drive:lentera-content)
 set -eu
 
 materials=${MATERIALS:-materials}
-remote=${CONTENT_REMOTE:-gdrive:lentera-content}
+remote=${CONTENT_REMOTE:-:drive:lentera-content}
 
 copy() {
 	for f in "$materials/lms-data/catalog.json" "$materials/video-map.json" "$materials/offline/assets/test_helpers"; do
@@ -48,6 +48,10 @@ push() {
 	# COPYFILE_DISABLE stops the ._ files that macOS tar adds.
 	COPYFILE_DISABLE=1 tar -czf "$stage/content.tar.gz" -C "$stage" materials
 	(cd "$stage" && shasum -a 256 content.tar.gz > content.sha256)
+	# Google blocks new sign-ins to the shared rclone app, so rclone uses the
+	# gcloud login. Make it one time: gcloud auth login --enable-gdrive-access
+	RCLONE_DRIVE_TOKEN=$(printf '{"access_token":"%s","token_type":"Bearer"}' "$(gcloud auth print-access-token)")
+	export RCLONE_DRIVE_TOKEN
 	# The VM reads content.sha256 first, so it goes last.
 	rclone copyto "$stage/content.tar.gz" "$remote/content.tar.gz"
 	rclone copyto "$stage/content.sha256" "$remote/content.sha256"

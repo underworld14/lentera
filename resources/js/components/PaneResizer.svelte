@@ -11,7 +11,7 @@
     function down(event: PointerEvent) {
         if (event.button !== 0) return;
         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-        start = { x: event.clientX, width: panes[side] };
+        start = { x: event.clientX, width: panes.shown[side] };
         dragging = true;
     }
 
@@ -25,8 +25,8 @@
         const step = event.shiftKey ? 64 : 16;
         const grow = side === 'left' ? 'ArrowRight' : 'ArrowLeft';
         const shrink = side === 'left' ? 'ArrowLeft' : 'ArrowRight';
-        if (event.key === grow) panes.set(side, panes[side] + step);
-        else if (event.key === shrink) panes.set(side, panes[side] - step);
+        if (event.key === grow) panes.set(side, panes.shown[side] + step);
+        else if (event.key === shrink) panes.set(side, panes.shown[side] - step);
         else if (event.key === 'Home') panes.reset(side);
         else return;
         event.preventDefault();
@@ -39,13 +39,13 @@
     role="separator"
     aria-orientation="vertical"
     aria-label={label}
-    aria-valuenow={panes[side]}
+    aria-valuenow={panes.shown[side]}
     aria-valuemin={paneLimits[side][0]}
     aria-valuemax={paneLimits[side][1]}
     tabindex="0"
     title="Drag to resize. Double-click to reset."
     class="group absolute inset-y-0 z-20 hidden w-2 -translate-x-1/2 cursor-col-resize touch-none outline-none lg:block"
-    style:left={side === 'left' ? `${panes.left}px` : `calc(100% - ${panes.right}px)`}
+    style:left={side === 'left' ? `${panes.shown.left}px` : `calc(100% - ${panes.shown.right}px)`}
     onpointerdown={down}
     onpointermove={move}
     onpointerup={() => (dragging = false)}

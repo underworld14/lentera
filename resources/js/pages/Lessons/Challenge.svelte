@@ -2,12 +2,10 @@
     import { Link, router } from '@inertiajs/svelte';
     import {
         ArrowRight,
-        BookOpen,
         ChevronLeft,
         Eye,
         LoaderCircle,
         Lock,
-        MessageCircle,
         Play,
         RotateCcw,
         Square,
@@ -149,6 +147,7 @@
     let formatting = $state(false);
     let tutorOpen = $state(false);
     let tutor = $state<TutorPanel | null>(null);
+    let tutorButton = $state<AskTutorButton | null>(null);
     // The solution view replaces the editor until the learner closes it.
     let solution = $state<SolutionFile[] | null>(null);
     let showSolution = $state(false);
@@ -210,16 +209,17 @@
         };
     }
 
-    function toggleTutor() {
+    async function toggleTutor() {
         tutorOpen = !tutorOpen;
-        if (tutorOpen) queueMicrotask(() => tutor?.focus());
+        await tick();
+        if (tutorOpen) tutor?.focus();
+        else tutorButton?.focus();
     }
 
     // askTutor opens the tutor and sends a question, such as why the last
     // check failed.
     async function askTutor(question: string) {
-        tutorOpen = true;
-        await tick();
+        if (!tutorOpen) await toggleTutor();
         tutor?.ask(question);
     }
 
@@ -281,6 +281,8 @@
         if (busy) return;
         stopRun?.();
         runError = null;
+        // The tutor covers the result.
+        tutorOpen = false;
         // Run shows what the code prints; Check solution shows the tests.
         panel = mode === 'run' ? 'output' : 'tests';
         run = { ...(run ?? emptyRun()), mode, status: 'queued', outcome: '', output: '', xp: 0, completed: false };
@@ -335,7 +337,7 @@
     const panelTab = 'h-8 rounded-md px-3 text-[13px] font-medium text-muted-foreground transition-colors';
 </script>
 
-{#snippet resultPanel(nav: boolean)}
+{#snippet resultPanel()}
     <div
         bind:this={resultHead}
         class="flex h-11 flex-none scroll-mt-14 items-center gap-1 border-b px-3"
@@ -397,97 +399,49 @@
             <p class="text-sm text-muted-foreground">No output yet.</p>
         {/if}
     </div>
-    <!-- With the tutor open the panel has no nav, but a passed lesson still needs its next step. -->
-    {#if nav || props.lesson.done}
-        <div class="flex flex-none gap-2 p-4 pt-0">
-            {#if props.previous}
-                <Link
-                    href={`/courses/${props.course.slug}/lessons/${props.previous.id}`}
-                    class={cn(buttonVariants({ variant: 'outline' }), 'h-12 w-12 flex-none px-0')}
-                    aria-label={`Previous lesson: ${props.previous.title}`}
-                >
-                    <ChevronLeft class="size-4" />
-                </Link>
-            {/if}
+    <div class="flex flex-none gap-2 p-4 pt-0">
+        {#if props.previous}
             <Link
-                href={nextHref}
-                class={cn(
-                    buttonVariants({ variant: props.lesson.done ? 'default' : 'outline' }),
-                    'h-12 flex-1 text-[15px]',
-                )}
+                href={`/courses/${props.course.slug}/lessons/${props.previous.id}`}
+                class={cn(buttonVariants({ variant: 'outline' }), 'h-12 w-12 flex-none px-0')}
+                aria-label={`Previous lesson: ${props.previous.title}`}
             >
-                {props.lesson.done ? 'Continue' : props.next ? 'Skip for now' : 'Back to course'}
-                <ArrowRight class="size-4" />
+                <ChevronLeft class="size-4" />
             </Link>
-        </div>
-    {/if}
+        {/if}
+        <Link
+            href={nextHref}
+            class={cn(
+                buttonVariants({ variant: props.lesson.done ? 'default' : 'outline' }),
+                'h-12 flex-1 text-[15px]',
+            )}
+        >
+            {props.lesson.done ? 'Continue' : props.next ? 'Skip for now' : 'Back to course'}
+            <ArrowRight class="size-4" />
+        </Link>
+    </div>
 {/snippet}
 
-{#snippet tutorPanel()}
-    <TutorPanel
-        bind:this={tutor}
-        courseSlug={props.course.slug}
-        lessonId={props.lesson.id}
-        chips={tutorChips}
-        context={tutorContext}
-        suggestions={failed ? ['Why does my test fail?', 'Give me a hint'] : ['Give me a hint', 'Where do I start?']}
-        onclose={toggleTutor}
-        class="h-full"
-    />
-{/snippet}
-
-<AppLayout bleed panel={tutorOpen ? tutorPanel : undefined} {completion}>
+<AppLayout bleed {completion}>
     {#snippet header({ openSearch }: { openSearch: () => void })}
         <LessonHeader course={props.course} lesson={props.lesson} chapter={props.chapter} {openSearch}>
             {#snippet actions()}
-                <AskTutorButton open={tutorOpen} onclick={toggleTutor} />
+                <AskTutorButton bind:this={tutorButton} open={tutorOpen} onclick={toggleTutor} />
             {/snippet}
         </LessonHeader>
     {/snippet}
 
     <div
-        class={cn(
-            'relative flex flex-col lg:grid lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden',
-            tutorOpen && 'lg:grid-cols-[52px_minmax(0,1fr)]',
-        )}
-        style:grid-template-columns={tutorOpen ? undefined : panes.columns()}
+        class="relative flex flex-col lg:grid lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden"
+        style:grid-template-columns={panes.columns()}
         bind:clientWidth={panes.total}
         data-testid="challenge"
     >
-        {#if !tutorOpen}
-            <PaneResizer {panes} side="left" label="Resize the lesson text" />
-            <PaneResizer {panes} side="right" label="Resize the result panel" />
-        {/if}
-        {#if tutorOpen}
-            <!-- The lesson text folds into a rail while the tutor is open. -->
-            <nav class="hidden flex-col items-center gap-1 border-r py-3 lg:flex" aria-label="Side panels">
-                <button
-                    type="button"
-                    class="inline-flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    aria-label="Show the lesson"
-                    title="Show the lesson"
-                    onclick={toggleTutor}
-                >
-                    <BookOpen class="size-5" />
-                </button>
-                <span
-                    class="inline-flex size-10 items-center justify-center rounded-lg bg-accent text-accent-foreground"
-                    aria-label="Tutor is open"
-                    role="img"
-                >
-                    <MessageCircle class="size-5" />
-                </span>
-            </nav>
-        {/if}
+        <PaneResizer {panes} side="left" label="Resize the lesson text" />
+        <PaneResizer {panes} side="right" label="Resize the result panel" />
 
         <!-- Lesson text -->
-        <section
-            class={cn(
-                'border-b px-5 py-6 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-7',
-                tutorOpen && 'lg:hidden',
-            )}
-            aria-label="Lesson"
-        >
+        <section class="border-b px-5 py-6 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-7" aria-label="Lesson">
             <h1 class="mb-4 text-2xl leading-tight font-semibold tracking-[-0.02em]">{props.lesson.title}</h1>
             <!-- The server renders this HTML with goldmark without raw HTML (render.HTML). -->
             <article
@@ -658,18 +612,44 @@
                     </Button>
                 {/if}
             </div>
-
-            {#if tutorOpen}
-                <section class="flex h-[38%] min-h-0 flex-none flex-col border-t" aria-label="Result">
-                    {@render resultPanel(false)}
-                </section>
-            {/if}
         </section>
 
-        {#if !tutorOpen}
-            <section class="flex min-h-0 flex-col lg:border-l" aria-label="Result">
-                {@render resultPanel(true)}
-            </section>
-        {/if}
+        <section class="flex min-h-0 flex-col lg:border-l" aria-label="Result" inert={tutorOpen}>
+            {@render resultPanel()}
+        </section>
+
+        <!-- The tutor slides over the result, so the lesson and the editor stay in place. On a phone it is over the page. -->
+        <!-- An open panel is visible at once, so it can get the focus. A closed one hides after the motion. -->
+        <div
+            inert={!tutorOpen}
+            class={cn(
+                'fixed inset-x-0 top-14 bottom-0 z-40 overflow-clip',
+                'lg:absolute lg:inset-y-0 lg:right-0 lg:left-auto lg:z-10 lg:w-(--tutor-width)',
+                !tutorOpen && 'invisible transition-[visibility] duration-200 motion-reduce:transition-none',
+            )}
+            style:--tutor-width={`${panes.shown.right}px`}
+        >
+            <div
+                class={cn(
+                    'h-full transition-transform duration-200 ease-out motion-reduce:transition-none lg:border-l',
+                    !tutorOpen && 'translate-x-full',
+                )}
+            >
+                {#key `${props.course.slug}/${props.lesson.id}`}
+                    <TutorPanel
+                        bind:this={tutor}
+                        courseSlug={props.course.slug}
+                        lessonId={props.lesson.id}
+                        chips={tutorChips}
+                        context={tutorContext}
+                        suggestions={failed
+                            ? ['Why does my test fail?', 'Give me a hint']
+                            : ['Give me a hint', 'Where do I start?']}
+                        onclose={toggleTutor}
+                        class="h-full"
+                    />
+                {/key}
+            </div>
+        </div>
     </div>
 </AppLayout>

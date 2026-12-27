@@ -5,14 +5,13 @@ export type TutorStatus = 'idle' | 'streaming' | 'done' | 'offline' | 'limited' 
 
 export type TutorQuestion = {
     question: string;
-    courseSlug?: string;
-    lessonId?: string;
+    courseSlug: string;
+    lessonId: string;
     // The reader sends the selected text. The challenge page sends the code
     // and the latest test output.
     selection?: string;
     files?: { name: string; content: string }[];
     output?: string;
-    history?: { role: 'user' | 'assistant'; content: string }[];
     // reveal is true after the learner confirms that they want the full
     // solution. Without it, the server gives the solution only after three
     // failed runs of the lesson.

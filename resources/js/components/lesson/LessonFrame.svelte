@@ -61,6 +61,7 @@
     let completing = $state(false);
     let tutorOpen = $state(false);
     let tutor = $state<TutorPanel | null>(null);
+    let tutorButton = $state<AskTutorButton | null>(null);
     // selection is the lesson text that the learner selected for the tutor.
     let selection = $state('');
     let article = $state<HTMLElement | null>(null);
@@ -104,20 +105,22 @@
         return text ? { selection: text } : {};
     }
 
-    function toggleTutor() {
+    async function toggleTutor() {
         tutorOpen = !tutorOpen;
-        if (!tutorOpen) clearSelection();
-        else {
-            highlight();
-            queueMicrotask(() => tutor?.focus());
+        if (!tutorOpen) {
+            clearSelection();
+            tutorButton?.focus();
+            return;
         }
+        highlight();
+        await tick();
+        tutor?.focus();
     }
 
     // ask opens the tutor and sends a question, such as the Explain button
     // of a wrong quiz answer.
     export async function ask(question: string) {
-        if (!tutorOpen) toggleTutor();
-        await tick();
+        if (!tutorOpen) await toggleTutor();
         tutor?.ask(question);
     }
 
@@ -140,16 +143,18 @@
 </script>
 
 {#snippet tutorPanel()}
-    <TutorPanel
-        bind:this={tutor}
-        courseSlug={course.slug}
-        lessonId={lesson.id}
-        chips={tutorChips}
-        context={tutorContext}
-        suggestions={selection ? ['Explain the selected text'] : ['Give me a short summary']}
-        onclose={toggleTutor}
-        class="h-full"
-    />
+    {#key `${course.slug}/${lesson.id}`}
+        <TutorPanel
+            bind:this={tutor}
+            courseSlug={course.slug}
+            lessonId={lesson.id}
+            chips={tutorChips}
+            context={tutorContext}
+            suggestions={selection ? ['Explain the selected text'] : ['Give me a short summary']}
+            onclose={toggleTutor}
+            class="h-full"
+        />
+    {/key}
 {/snippet}
 
 {#snippet previousLink(className: string)}
@@ -227,11 +232,11 @@
     </nav>
 {/snippet}
 
-<AppLayout width={wide ? 'max-w-[1180px]' : 'max-w-[712px]'} panel={tutorOpen ? tutorPanel : undefined}>
+<AppLayout width={wide ? 'max-w-[1180px]' : 'max-w-[712px]'} panel={tutorPanel} panelOpen={tutorOpen}>
     {#snippet header({ openSearch }: { openSearch: () => void })}
         <LessonHeader {course} {lesson} {chapter} {openSearch}>
             {#snippet actions()}
-                <AskTutorButton open={tutorOpen} onclick={toggleTutor} />
+                <AskTutorButton bind:this={tutorButton} open={tutorOpen} onclick={toggleTutor} />
             {/snippet}
         </LessonHeader>
     {/snippet}

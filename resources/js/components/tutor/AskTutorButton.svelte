@@ -4,9 +4,16 @@
     import { cn } from '@/lib/utils';
 
     let { open, onclick }: { open: boolean; onclick: () => void } = $props();
+
+    let button = $state<HTMLButtonElement | null>(null);
+
+    export function focus() {
+        button?.focus();
+    }
 </script>
 
 <button
+    bind:this={button}
     type="button"
     aria-pressed={open}
     class={cn(

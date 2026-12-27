@@ -22,6 +22,7 @@
         width = 'max-w-6xl',
         bleed = false,
         panel,
+        panelOpen = false,
         completion = null,
     }: {
         children: Snippet;
@@ -31,8 +32,10 @@
         // header and sets its own space.
         bleed?: boolean;
         // A side panel, such as the tutor. It is on the right of the page on
-        // a wide screen and over the page on a phone.
+        // a wide screen and over the page on a phone. A closed panel stays in
+        // the page, so it keeps its state.
         panel?: Snippet;
+        panelOpen?: boolean;
         // A completion that the page finds and shows itself, such as a
         // passed challenge. It replaces the server's completion flash, and
         // only the daily goal toast shows for it.
@@ -276,10 +279,23 @@
             </main>
         {/if}
         {#if panel}
+            <!-- An open panel is visible at once, so it can get the focus. A closed one hides after the motion. -->
             <div
-                class="fixed inset-x-0 top-14 bottom-0 z-40 flex flex-col lg:border-l lg:sticky lg:z-0 lg:h-[calc(100dvh-3.5rem)] lg:w-[360px] lg:flex-none lg:self-start"
+                inert={!panelOpen}
+                class={cn(
+                    'fixed inset-x-0 top-14 bottom-0 z-40 overflow-clip duration-200 ease-out motion-reduce:transition-none',
+                    'lg:sticky lg:z-0 lg:h-[calc(100dvh-3.5rem)] lg:flex-none lg:self-start',
+                    panelOpen ? 'transition-[width] lg:w-[360px]' : 'invisible transition-[width,visibility] lg:w-0',
+                )}
             >
-                {@render panel()}
+                <div
+                    class={cn(
+                        'flex h-full flex-col transition-transform duration-200 ease-out motion-reduce:transition-none lg:w-[360px] lg:translate-x-0 lg:border-l',
+                        !panelOpen && 'max-lg:translate-x-full',
+                    )}
+                >
+                    {@render panel()}
+                </div>
             </div>
         {/if}
     </div>

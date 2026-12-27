@@ -105,6 +105,7 @@ func TestTheDashboardShowsThePathThatTheStudentFollows(t *testing.T) {
 	catalog["paths"] = []map[string]any{
 		{"id": "long-path", "title": "Long path", "courses": []string{"sample-checks", "sample-go-basics"}},
 		{"id": "short-path", "title": "Short path", "courses": []string{"sample-go-basics", "sample-checks"}},
+		{"id": "checks-path", "title": "Checks path", "courses": []string{"sample-checks"}},
 	}
 	if raw, err = json.Marshal(catalog); err != nil {
 		t.Fatal(err)
@@ -138,6 +139,22 @@ func TestTheDashboardShowsThePathThatTheStudentFollows(t *testing.T) {
 	// A path that left the catalog no longer counts.
 	user.PathID = "old-path"
 	client.ActingAs(&user).Get("/dashboard").AssertOK().AssertProp("path.id", "long-path")
+
+	// A new choice moves Home to that path. A lesson outside it, done after
+	// the choice, moves Home back to that course.
+	user = client.Create(factories.User)
+	if _, err := models.CompleteLesson(client.Context(), user.ID, "sample-go-basics", "001-welcome"); err != nil {
+		t.Fatal(err)
+	}
+	client.Travel(time.Minute)
+	client.ActingAs(&user).Put("/paths/checks-path/follow", nil)
+	reload(t, client, &user)
+	client.ActingAs(&user).Get("/dashboard").AssertOK().AssertProp("path.id", "checks-path").AssertProp("next.course", "sample-checks")
+	client.Travel(time.Minute)
+	if _, err := models.CompleteLesson(client.Context(), user.ID, "sample-go-basics", "003-print-greeting"); err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&user).Get("/dashboard").AssertOK().AssertProp("path.id", "checks-path").AssertProp("next.course", "sample-go-basics")
 
 	// A done course names itself and gives the next course of the path.
 	user = client.Create(factories.User)

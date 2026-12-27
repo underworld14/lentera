@@ -72,11 +72,11 @@ func (h *PathsHandler) Index(r *web.Request) *web.Response {
 	paths := make([]pathSummary, 0, len(catalog.Paths))
 	cards := make([]pathCard, 0, len(catalog.Paths))
 	nexts := map[string]*nextLesson{}
-	chosen := models.CurrentUser(r).PathID
-	followed, _, _ := homeCourse(catalog, activities, chosen)
+	user := models.CurrentUser(r)
+	followed, _, _ := homeCourse(catalog, activities, user)
 	for _, p := range catalog.Paths {
 		path := summarizePath(p, catalog.Courses, activities)
-		card := pathCard{pathSummary: path, Recent: path.ID == followed.ID && (path.DoneLessons > 0 || path.ID == chosen)}
+		card := pathCard{pathSummary: path, Recent: path.ID == followed.ID && (path.DoneLessons > 0 || path.ID == user.PathID)}
 		if slug := currentCourse(path); slug != "" {
 			if _, ok := nexts[slug]; !ok {
 				if nexts[slug], err = firstOpenLesson(r, slug); err != nil {

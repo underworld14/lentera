@@ -9,7 +9,9 @@ import (
 
 	"go.laravel.com/ai"
 	"go.laravel.com/aitest"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/database/factories"
@@ -99,6 +101,33 @@ func TestAnAnswerIsSavedWhenTheStudentLeaves(t *testing.T) {
 	}
 	if used, _ := models.TutorTokensThisMonth(ctx, user.ID); used != 60 {
 		t.Errorf("tokens = %d, want 60", used)
+	}
+}
+
+// New test: TestAdminDeletesAStudentAndTheirData deletes between answers.
+// This one deletes while the model makes an answer.
+func TestADeletedStudentLeavesNoAnswer(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	ctx := client.Context()
+	tests.FakeAI(client).RespondFunc(func(aitest.RecordedRequest) (aitest.Reply, error) {
+		if err := models.DeleteTutorChats(ctx, user.ID); err != nil {
+			t.Error(err)
+		}
+		if _, err := model.Query[models.User]().WhereEq("id", user.ID).Delete(ctx); err != nil {
+			t.Error(err)
+		}
+		return aitest.Text("A private answer."), nil
+	})
+	chat, err := models.ClaimTutorChat(ctx, user.ID, "sample-go-basics", "001-welcome")
+	if err != nil || chat == nil {
+		t.Fatalf("chat = %v, %v", chat, err)
+	}
+
+	_ = handlers.StreamTutorAnswer(ctx, chat, handlers.TutorTurn{System: "Be kind.", Question: "Hi"}, func(web.Event) error { return nil })
+
+	for _, table := range []string{"tutor_chats", "tutor_usage", "agent_conversations", "agent_conversation_messages"} {
+		client.AssertDatabaseMissing(table, db.Values{"user_id": user.ID})
 	}
 }
 

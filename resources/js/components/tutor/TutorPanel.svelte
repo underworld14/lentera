@@ -92,11 +92,13 @@
         }
     }
 
-    // The saved chat also has the questions of this visit.
+    // The saved chat also has the questions of this visit, except one that
+    // waits for this load.
     async function loadAgain() {
+        const before = asked.length;
         loaded = loadSaved();
         await loaded;
-        if (load === 'ready' && !streaming) asked = [];
+        if (load === 'ready') asked = asked.slice(before);
     }
 
     async function startOver() {
@@ -140,13 +142,6 @@
             return;
         }
         const extra = context();
-        const history = messages
-            .filter((m) => m.content && (m.role === 'user' || m.status === 'done'))
-            .slice(-10)
-            .map((m) => ({
-                role: m.role,
-                content: m.role === 'user' && m.selection ? `> ${m.selection}\n\n${m.content}` : m.content,
-            }));
         asked.push({ role: 'user', content: question, selection: extra.selection || undefined });
         asked.push({ role: 'assistant', content: '', status: 'streaming' });
         const answer = asked[asked.length - 1] as Extract<Message, { role: 'assistant' }>;

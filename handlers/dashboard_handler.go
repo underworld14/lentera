@@ -52,7 +52,7 @@ func (h *DashboardHandler) Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	path, slug, latest := homeCourse(catalog, activities, user.PathID)
+	path, slug, latest := homeCourse(catalog, activities, user)
 	var next *homeLesson
 	street := []courseChapter{}
 	if shown := cmp.Or(slug, latest); shown != "" {
@@ -80,17 +80,22 @@ func (h *DashboardHandler) Show(r *web.Request) *web.Response {
 }
 
 // homeCourse picks the course to continue and the path to show. The course
-// is the open course with the most recent completion. When no course is
-// open, it is the current course of the path of the last completion, or of
-// the first path on day one. The slug is "" when that path is done. The
-// latest course is the one with the last completion.
-func homeCourse(catalog content.Catalog, activities map[string]models.CourseActivity, chosen string) (path *pathSummary, slug, latest string) {
+// is the open course with the most recent completion. A completion from
+// before the choice of a path counts only in the courses of that path. When
+// no course is open, it is the current course of the path of the last
+// completion, or of the first path on day one. The slug is "" when that path
+// is done. The latest course is the one with the last completion.
+func homeCourse(catalog content.Catalog, activities map[string]models.CourseActivity, user *models.User) (path *pathSummary, slug, latest string) {
+	chosen := slices.IndexFunc(catalog.Paths, func(p content.Path) bool { return p.ID == user.PathID })
+	open := chosen != -1 && user.PathChosenAt != nil &&
+		currentCourse(summarizePath(catalog.Paths[chosen], catalog.Courses, activities)) != ""
 	for _, c := range catalog.Courses {
 		a, ok := activities[c.Slug]
 		if !ok {
 			continue
 		}
-		if a.Done < c.LessonCount && (slug == "" || a.LastAt.After(activities[slug].LastAt)) {
+		left := open && a.LastAt.Before(*user.PathChosenAt) && !slices.Contains(catalog.Paths[chosen].Courses, c.Slug)
+		if a.Done < c.LessonCount && !left && (slug == "" || a.LastAt.After(activities[slug].LastAt)) {
 			slug = c.Slug
 		}
 		if latest == "" || a.LastAt.After(activities[latest].LastAt) {
@@ -101,7 +106,7 @@ func homeCourse(catalog content.Catalog, activities map[string]models.CourseActi
 	if len(catalog.Paths) == 0 {
 		return nil, slug, latest
 	}
-	followed := followedPath(catalog, activities, chosen, cmp.Or(slug, latest))
+	followed := followedPath(catalog, activities, user.PathID, cmp.Or(slug, latest))
 	if slug == "" {
 		if c := slices.IndexFunc(followed.Courses, func(c pathCourse) bool { return c.State == stateCurrent }); c != -1 {
 			slug = followed.Courses[c].Slug

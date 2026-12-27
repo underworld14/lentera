@@ -23,7 +23,8 @@ type User struct {
 	// OnboardedAt is nil until the user finishes or skips onboarding.
 	OnboardedAt *time.Time `json:"onboarded_at"`
 	// PathID is the career path that the user chose, or "".
-	PathID string `json:"path_id"`
+	PathID       string     `json:"path_id"`
+	PathChosenAt *time.Time `json:"path_chosen_at"`
 	// IsAdmin marks the one admin. Everyone else is a student.
 	IsAdmin bool `json:"is_admin"`
 	// MustChangePassword is true while a student signs in with the
@@ -47,8 +48,9 @@ func CurrentUser(ctx context.Context) *User {
 
 // FollowPath saves the career path that the user chose.
 func FollowPath(ctx context.Context, userID int64, pathID string) error {
+	now := date.Now(ctx)
 	_, err := model.Query[User]().WhereEq("id", userID).
-		Update(ctx, db.Values{"path_id": pathID, "updated_at": date.Now(ctx)})
+		Update(ctx, db.Values{"path_id": pathID, "path_chosen_at": now, "updated_at": now})
 	return err
 }
 

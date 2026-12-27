@@ -95,19 +95,28 @@ func (c *TutorChat) Answering(now time.Time) bool {
 // SetConversation links the chat to the conversation of its first question.
 func (c *TutorChat) SetConversation(ctx context.Context, id ai.ConversationID) error {
 	c.ConversationID = id.String()
-	return c.update(ctx, db.Values{"conversation_id": c.ConversationID})
+	_, err := c.update(ctx, db.Values{"conversation_id": c.ConversationID})
+	return err
 }
 
-// EndAnswer lets the next question in.
+// EndAnswer lets the next question in. When the student was deleted during
+// the answer, it deletes what the answer saved after that.
 func (c *TutorChat) EndAnswer(ctx context.Context) error {
 	c.AnsweringSince = nil
-	return c.update(ctx, db.Values{"answering_since": nil})
+	updated, err := c.update(ctx, db.Values{"answering_since": nil})
+	if err != nil || updated > 0 || c.ConversationID == "" {
+		return err
+	}
+	if _, err := db.Table("agent_conversation_messages").WhereEq("conversation_id", c.ConversationID).Delete(ctx); err != nil {
+		return err
+	}
+	_, err = db.Table("agent_conversations").WhereEq("id", c.ConversationID).Delete(ctx)
+	return err
 }
 
-func (c *TutorChat) update(ctx context.Context, values db.Values) error {
+func (c *TutorChat) update(ctx context.Context, values db.Values) (int64, error) {
 	values["updated_at"] = date.Now(ctx)
-	_, err := model.Query[TutorChat]().WhereEq("id", c.ID).WhereEq("user_id", c.UserID).Update(ctx, values)
-	return err
+	return model.Query[TutorChat]().WhereEq("id", c.ID).WhereEq("user_id", c.UserID).Update(ctx, values)
 }
 
 // Messages returns the last messages of the chat, the oldest first. A nil

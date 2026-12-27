@@ -32,7 +32,7 @@ The full blueprint with diagrams is https://claude.ai/artifact/NdrR1XWSKdX9Aon9t
 
 | Backend and CLI | Version | Job |
 |---|---|---|
-| `go.laravel.com` | v0.3.0 | Routes, ORM, queue, auth, SSE, rate limits. Pre-1.0: upgrade only with tests. |
+| `go.laravel.com` | v0.7.0 | Routes, ORM, queue, auth, SSE, rate limits. Pre-1.0: upgrade only with tests. |
 | `modernc.org/sqlite` | v1.62 | Pure-Go SQLite, no CGO |
 | `github.com/yuin/goldmark` | v1.8.7 | Lesson Markdown to HTML on the server |
 | `github.com/alecthomas/chroma/v2` | v2.27 | Code highlighting |

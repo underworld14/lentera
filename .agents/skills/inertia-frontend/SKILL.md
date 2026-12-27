@@ -26,7 +26,7 @@ Read `<docs>/inertia.md` and `<docs>/head.md` for the server side of Inertia: re
 - Send only the props that the page needs. Keep `json:"-"` on secret model fields.
 - Put shared props in the `share` function in `bootstrap/app.go`. The sidebar menus there are cached; call `ForgetActiveMenus` after any change to menus or access levels.
 - For a one-time message after a form, call `inertia.Flash(r, "toast", "...")` before the redirect. The layouts show it with `useFlashToast()` from `@/lib/flash-toast.svelte`.
-- Return `web.Redirect(...)` or `web.RedirectRoute(...)` after `POST`, `PUT`, `PATCH` and `DELETE`. Validation errors redirect back with errors on the form.
+- Return `web.Redirect(...)` or `web.RedirectRoute(...)` after `POST`, `PUT`, `PATCH` and `DELETE`. Return `web.Fail(err)` for an error from `r.Validate` and `web.Invalid(field, message)` for a problem found later: both redirect back with errors on the form.
 
 ## Svelte 5, Inertia v3 and Tailwind v4 rules
 

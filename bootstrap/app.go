@@ -49,7 +49,7 @@ func Options(public fs.FS) laravel.Options {
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			// Caddy runs on the same host and sends HTTPS traffic to 127.0.0.1
 			// (deploy/Caddyfile). Trust its X-Forwarded-* headers only.
-			m.Proxies = []string{"127.0.0.1/32", "::1/128"}
+			m.TrustedProxies = []string{"127.0.0.1/32", "::1/128"}
 			m.Replace(middleware.TrimStrings{Except: handlers.CodeFields()})
 			m.Replace(middleware.ConvertEmptyStrings{Except: handlers.CodeFields()})
 			m.Web.Append(auth.Session[models.User]{})

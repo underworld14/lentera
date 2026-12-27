@@ -6,7 +6,7 @@
 Lessons, quizzes and code challenges that run in a real sandbox, with an AI tutor and adaptive practice. All in one Go binary.
 
 [![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](https://go.dev)
-[![Laravel for Go](https://img.shields.io/badge/Laravel%20for%20Go-v0.3.0-FF2D20?logo=laravel&logoColor=white)](https://go.laravel.com)
+[![Laravel for Go](https://img.shields.io/badge/Laravel%20for%20Go-v0.7.0-FF2D20?logo=laravel&logoColor=white)](https://go.laravel.com)
 [![Svelte](https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white)](https://svelte.dev)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)](docs/database.md)

@@ -156,12 +156,33 @@ func TestTheTutorBudgetIsCountedPerStudent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&a).PostJSON("/tutor/answers", map[string]string{"question": "Hi"}).
+	client.ActingAs(&a).PostJSON("/tutor/answers", inLesson("Hi")).
 		AssertInvalid("question").
 		AssertSee("budget for this month")
-	client.ActingAs(&b).PostJSON("/tutor/answers", map[string]string{"question": "Hi"}).AssertOK()
+	client.ActingAs(&b).PostJSON("/tutor/answers", inLesson("Hi")).AssertOK()
 	if used, err := models.TutorTokensThisMonth(client.Context(), a.ID); err != nil || used != 100 {
 		t.Errorf("tokens of A = %d, %v; want 100", used, err)
+	}
+}
+
+func TestAStudentHasTheirOwnTutorChat(t *testing.T) {
+	client := tests.New(t)
+	fake := tests.FakeAI(client)
+	a := client.Create(factories.User)
+	b := client.Create(factories.User)
+	asA, asB := client.ActingAs(&a), client.ActingAs(&b)
+	asA.PostJSON("/tutor/answers", inLesson("Question of A")).AssertOK()
+
+	if got := tutorChat(asB, "001-welcome"); len(got.Messages) != 0 {
+		t.Errorf("B sees %+v", got.Messages)
+	}
+	asB.Delete(tutorChatURL("001-welcome")).AssertNoContent()
+	asB.PostJSON("/tutor/answers", inLesson("Question of B")).AssertOK()
+	if n := len(fake.Requests()[1].Request.Messages); n != 1 {
+		t.Errorf("the question of B has %d messages, want 1", n)
+	}
+	if got := tutorChat(asA, "001-welcome"); len(got.Messages) != 2 || got.Messages[0].Content != "Question of A" {
+		t.Errorf("A sees %+v", got.Messages)
 	}
 }
 

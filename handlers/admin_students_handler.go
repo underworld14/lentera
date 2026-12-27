@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"net/http"
 	"slices"
@@ -266,8 +267,9 @@ func (f *AdminDeleteStudentForm) Rules() validation.Rules {
 	)
 }
 
-// Destroy deletes the student and all learning data: every user table has
-// a foreign key with ON DELETE CASCADE. The admin types the student's email
+// Destroy deletes the student and all learning data: every user table of
+// the app has a foreign key with ON DELETE CASCADE. The conversation tables
+// of Laravel AI have none, so the tutor chats go first. The admin types the student's email
 // to confirm.
 func (h *AdminStudentsHandler) Destroy(r *web.Request) *web.Response {
 	student, resp := findStudent(r)
@@ -281,7 +283,13 @@ func (h *AdminStudentsHandler) Destroy(r *web.Request) *web.Response {
 	if strings.TrimSpace(form.Email) != strings.ToLower(student.Email) {
 		return web.Invalid("email", "Type "+student.Email+" to confirm.")
 	}
-	if err := model.Delete(r, &student); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := models.DeleteTutorChats(ctx, student.ID); err != nil {
+			return err
+		}
+		return model.Delete(ctx, &student)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "toast", student.Name+" is deleted.")

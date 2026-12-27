@@ -84,6 +84,7 @@ Sandbox limits: `--network none` (the network sandbox: an internal network and t
 - `access.Active` also writes `last_active_at`, at most once every 5 minutes.
 - The admin cannot disable, reset or delete their own account or another admin on the Students page (403).
 - Every user table has `user_id` with `ON DELETE CASCADE`. `practice_problems` is a shared bank: a problem that one student generates is there for all. A student's flag (`practice_flags`) hides the problem from that student only; an admin's flag sets `flagged_at` and takes it out for everyone. Ratings, attempts, reviews, runs, progress, XP, CLI tokens, generations and tutor usage are per user. `tests/feature/isolation_test.go` checks this.
+- The tutor keeps one chat per student and lesson. `tutor_chats` links the user and the lesson to a conversation of Laravel AI (`agent_conversations`, `agent_conversation_messages`). Those two tables have no foreign key to `users`, so `models.DeleteTutorChats` deletes them with the student. The model gets the last 10 messages. The lesson text, code and test output go in the instructions and are not saved.
 - The tutor rate limits and the monthly token cap (`LLM_MONTHLY_TOKEN_CAP`) are per user. With N students the provider bill can be up to N times the cap.
 - All students share one queue and one worker (concurrency 1): runs, formats and problem generation (an LLM call of up to 5 minutes) wait behind each other. `laravel sandbox:load --students 3` (and `--students 5`) queues that many runs at the same time, with a running worker and Docker and no active student, prints the queue wait of each run and deletes the runs. If a run waits more than 10 s, the owner decides on a change (more worker concurrency, a second sandbox, or a separate queue for generation). Measured on 2026-12-14 with `--sleep 3`: the longest wait was 3.9 s (Python) and 4.3 s (Go) with 5 students. Most of it was the worker poll interval; each extra student added about 0.3 s.
 
@@ -109,12 +110,14 @@ Sandbox limits: `--network none` (the network sandbox: an internal network and t
 | Percent-encoded asset paths | Decode before the file read. |
 | Same course in many paths | Key progress on the lesson id. |
 | No internet (offline study) | Tutor shows "Offline". Practice uses the pre-generated stock. |
+| Student closes the page during an answer | The server finishes the answer, saves it and counts its tokens. |
+| Two tabs ask in the same lesson | `tutor_chats.answering_since` lets one answer through. The other tab gets "The tutor is still answering." After 2 minutes the mark does not count, so a restart cannot block a chat. |
 | LLM key | Server env only. Never in Inertia props. |
 | Cost | `rate.Attempt` per user and a monthly token cap. |
 | Script in a model answer | `marked`, then `dompurify`. |
 | Streak at midnight | Count days in `Asia/Jakarta`. |
 | Strangers find the site | Sign-up closes after the first user, who becomes the admin. Only the admin adds students. Login on every route. |
-| A student leaves | The admin disables the account (sessions end, CLI tokens stop) or deletes it (all of the student's rows go by cascade). |
+| A student leaves | The admin disables the account (sessions end, CLI tokens stop) or deletes it (the student's rows go by cascade, the tutor chats by `models.DeleteTutorChats`). |
 | Stolen CLI token | Store a SHA-256 hash. Revoke in Settings. |
 
 ## Private material

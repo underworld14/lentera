@@ -173,6 +173,7 @@ func TestAdminDisablesAndEnablesAStudent(t *testing.T) {
 // all learning data.
 func TestAdminDeletesAStudentAndTheirData(t *testing.T) {
 	client := tests.New(t)
+	tests.FakeAI(client)
 	admin := client.Create(factories.User.State(factories.Admin))
 	student := client.Create(factories.User)
 	other := client.Create(factories.User)
@@ -182,9 +183,7 @@ func TestAdminDeletesAStudentAndTheirData(t *testing.T) {
 		if _, err := models.CreateCLIToken(ctx, u.ID, "laptop"); err != nil {
 			t.Fatal(err)
 		}
-		if err := models.AddTutorUsage(ctx, u.ID, 10, 20); err != nil {
-			t.Fatal(err)
-		}
+		client.ActingAs(&u).PostJSON("/tutor/answers", inLesson("Hi")).AssertOK()
 	}
 	as := client.ActingAs(&admin).From(studentPath(student.ID, ""))
 
@@ -193,7 +192,7 @@ func TestAdminDeletesAStudentAndTheirData(t *testing.T) {
 
 	as.DeleteJSON(studentPath(student.ID, ""), map[string]string{"email": student.Email}).AssertRedirect("/admin/students")
 	client.AssertDatabaseMissing("users", db.Values{"id": student.ID})
-	for _, table := range []string{"lesson_progress", "xp_events", "cli_tokens", "tutor_usage"} {
+	for _, table := range []string{"lesson_progress", "xp_events", "cli_tokens", "tutor_usage", "tutor_chats", "agent_conversations", "agent_conversation_messages"} {
 		client.AssertDatabaseMissing(table, db.Values{"user_id": student.ID})
 		client.AssertDatabaseHas(table, db.Values{"user_id": other.ID})
 	}

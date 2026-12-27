@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
 	"go.laravel.com/ai"
+	"go.laravel.com/date"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
@@ -28,42 +30,28 @@ func NewTutorAnswerHandler() *TutorAnswerHandler {
 	return &TutorAnswerHandler{}
 }
 
-// TutorQuestionForm is one question. The challenge page also sends the
-// code and the latest test output. The reader sends the selected text.
-// History holds the earlier messages of the same panel. Reveal is true
-// after the learner confirms that they want the full solution.
+// TutorQuestionForm is one question about a lesson. The challenge page also
+// sends the code and the latest test output. The reader sends the selected
+// text. Reveal is true after the learner confirms that they want the full
+// solution.
 type TutorQuestionForm struct {
-	Question   string             `json:"question"`
-	CourseSlug string             `json:"courseSlug"`
-	LessonID   string             `json:"lessonId"`
-	Selection  string             `json:"selection"`
-	Files      []RunFileForm      `json:"files"`
-	Output     string             `json:"output"`
-	History    []TutorHistoryForm `json:"history"`
-	Reveal     bool               `json:"reveal"`
+	Question   string        `json:"question"`
+	CourseSlug string        `json:"courseSlug"`
+	LessonID   string        `json:"lessonId"`
+	Selection  string        `json:"selection"`
+	Files      []RunFileForm `json:"files"`
+	Output     string        `json:"output"`
+	Reveal     bool          `json:"reveal"`
 }
 
 func (f *TutorQuestionForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Question, rule.Required, rule.Max(2000)),
-		rule.Field(&f.CourseSlug, rule.Max(200)),
-		rule.Field(&f.LessonID, rule.Max(200)),
+		rule.Field(&f.CourseSlug, rule.Required, rule.Max(200)),
+		rule.Field(&f.LessonID, rule.Required, rule.Max(200)),
 		rule.Field(&f.Selection, rule.Max(4000)),
 		rule.Field(&f.Files, rule.Max(MaxRunFiles)),
 		rule.Field(&f.Output, rule.Max(64_000)),
-		rule.Field(&f.History, rule.Max(tutorMaxHistory)),
-	)
-}
-
-type TutorHistoryForm struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
-
-func (f *TutorHistoryForm) Rules() validation.Rules {
-	return validation.For(f,
-		rule.Field(&f.Role, rule.Required, rule.In(string(ai.RoleUser), string(ai.RoleAssistant))),
-		rule.Field(&f.Content, rule.Required, rule.Max(8000)),
 	)
 }
 
@@ -74,9 +62,8 @@ const (
 	tutorLessonContext = 6000
 	tutorCodeContext   = 6000
 	tutorOutputContext = 3000
-	tutorMaxHistory    = 10
-	// tutorTimeout stops a provider that does not answer.
-	tutorTimeout = 2 * time.Minute
+	// tutorMaxHistory is the number of earlier messages that the model gets.
+	tutorMaxHistory = 10
 	// tutorFailedRuns is the number of failed runs of a lesson after which
 	// the tutor can give the full solution.
 	tutorFailedRuns = 3
@@ -101,6 +88,15 @@ func (h *TutorAnswerHandler) Store(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	limits := services.From(r).TutorLimits
 
+	const stillAnswering = "The tutor is still answering. Wait a moment."
+	chat, err := models.FindTutorChat(r, user.ID, form.CourseSlug, form.LessonID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if chat.Answering(date.Now(r)) {
+		return web.Invalid("question", stillAnswering)
+	}
+
 	if _, err := rate.Attempt(r, fmt.Sprintf("tutor:%d", user.ID), rate.PerMinute(limits.PerMinute), rate.PerDay(limits.PerDay)); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			return web.Fail(tooMany.On("question", "Too many questions. Try again in :seconds seconds."))
@@ -115,102 +111,141 @@ func (h *TutorAnswerHandler) Store(r *web.Request) *web.Response {
 		return web.Invalid("question", "The tutor budget for this month is used up. It starts again next month.")
 	}
 
-	solve := form.Reveal
-	var lesson *content.Lesson
+	lesson, err := services.From(r).Content.Lesson(form.CourseSlug, form.LessonID)
 	var course content.Course
-	if form.CourseSlug != "" && form.LessonID != "" {
-		found, err := services.From(r).Content.Lesson(form.CourseSlug, form.LessonID)
-		if err == nil {
-			course, err = services.From(r).Content.Course(form.CourseSlug)
-		}
-		if errors.Is(err, content.ErrNotFound) {
-			return web.Invalid("lessonId", "The lesson does not exist.")
-		}
+	if err == nil {
+		course, err = services.From(r).Content.Course(form.CourseSlug)
+	}
+	if errors.Is(err, content.ErrNotFound) {
+		return web.Invalid("lessonId", "The lesson does not exist.")
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	solve := form.Reveal
+	if !solve {
+		failed, err := model.Query[models.Run]().
+			WhereEq("user_id", user.ID).
+			WhereEq("course_slug", form.CourseSlug).
+			WhereEq("lesson_id", form.LessonID).
+			WhereEq("status", models.RunFailed).
+			Count(r)
 		if err != nil {
 			return web.Fail(err)
 		}
-		lesson = &found
-		if !solve {
-			failed, err := model.Query[models.Run]().
-				WhereEq("user_id", user.ID).
-				WhereEq("course_slug", form.CourseSlug).
-				WhereEq("lesson_id", form.LessonID).
-				WhereEq("status", models.RunFailed).
-				Count(r)
-			if err != nil {
-				return web.Fail(err)
-			}
-			solve = failed >= tutorFailedRuns
-		}
+		solve = failed >= tutorFailedRuns
 	}
 	system := tutorSystemPrompt + tutorHintsOnly
 	if solve {
 		system = tutorSystemPrompt + tutorMaySolve
 	}
-	if lesson != nil {
-		system += "\n\n" + lessonContext(course, *lesson, solve)
-	}
-	system += learnerContext(form)
+	system += "\n\n" + lessonContext(course, lesson, solve) + learnerContext(form)
 
-	history := make([]ai.Message, 0, len(form.History))
-	for _, m := range form.History {
-		if ai.Role(m.Role) == ai.RoleAssistant {
-			history = append(history, ai.AssistantMessage(m.Content))
-		} else {
-			history = append(history, ai.UserMessage(m.Content))
-		}
+	chat, err = models.ClaimTutorChat(r, user.ID, form.CourseSlug, form.LessonID)
+	if err != nil {
+		return web.Fail(err)
 	}
-	turn := services.From(r).Tutor.
-		Agent(tutor.AgentTutor, tutor.Call{MaxTokens: tutorMaxTokens}).
-		Instructions(system).
-		Prompt(form.Question).
-		Messages(history...)
-
+	if chat == nil {
+		return web.Invalid("question", stillAnswering)
+	}
+	turn := TutorTurn{System: system, Question: form.Question, Selection: form.Selection}
 	return web.StreamEvents(func(send func(web.Event) error) error {
-		ctx, cancel := context.WithTimeout(r, tutorTimeout)
-		defer cancel()
-		answer, usage, err := tutor.Ask(ctx, turn, func(ev ai.StreamEvent[string]) error {
-			if ev.Kind != ai.StreamEventTextDelta {
-				return nil
-			}
-			return send(web.Event{Name: "delta", Data: ev.Delta})
-		})
-		cutOff := errors.Is(err, tutor.ErrCutOff)
-		if err != nil && !cutOff && answer == "" {
-			usage = tutor.Usage{}
-		}
-		// Count the tokens also when the learner closes the stream early.
-		if err := models.AddTutorUsage(context.WithoutCancel(r), user.ID, usage.PromptTokens, usage.CompletionTokens); err != nil {
-			slog.ErrorContext(r, "tutor usage not saved", "error", err)
-		}
-
-		switch {
-		case r.Err() != nil:
-			return r.Err()
-		case errors.Is(err, tutor.ErrOffline):
-			slog.WarnContext(r, "tutor offline", "error", err)
-			return send(web.Event{Name: "offline", Data: "The tutor is offline."})
-		case cutOff:
-			slog.WarnContext(r, "tutor answer cut off", "chars", len(answer))
-			if answer == "" {
-				return send(web.Event{Name: "error", Data: "The tutor gave no answer. Ask a shorter question."})
-			}
-			return send(web.Event{Name: "error", Data: "The answer is cut off. Ask a shorter question."})
-		case err != nil:
-			slog.ErrorContext(r, "tutor answer failed", "error", err)
-			return send(web.Event{Name: "error", Data: "The tutor is not available."})
-		}
-		return send(web.Event{Name: "usage", Data: usage})
+		return StreamTutorAnswer(r, chat, turn, send)
 	})
 }
 
-// learnerContext adds the selected text, the code and the test output to
-// the system prompt. Each part has a length limit.
+// TutorTurn is one question for the model. System has the rules, the lesson
+// and the code of the learner. It is not saved.
+type TutorTurn struct {
+	System    string
+	Question  string
+	Selection string
+}
+
+// prompt quotes the selected text in front of the question, so the model
+// still has it in later turns.
+func (t TutorTurn) prompt() string {
+	if t.Selection == "" {
+		return t.Question
+	}
+	return "> " + strings.ReplaceAll(t.Selection, "\n", "\n> ") + "\n\n" + t.Question
+}
+
+// StreamTutorAnswer asks the model in a chat from models.ClaimTutorChat. It
+// saves the question and the answer, counts the tokens and frees the chat.
+// It goes on when send fails or ctx is canceled, so an answer is complete
+// when the learner comes back.
+func StreamTutorAnswer(ctx context.Context, chat *models.TutorChat, turn TutorTurn, send func(web.Event) error) error {
+	ctx = context.WithoutCancel(ctx)
+	defer func() {
+		if err := chat.EndAnswer(ctx); err != nil {
+			slog.ErrorContext(ctx, "tutor chat not freed", "error", err)
+		}
+	}()
+	var sendErr error
+	emit := func(event web.Event) error {
+		if sendErr == nil {
+			sendErr = send(event)
+		}
+		return sendErr
+	}
+
+	prompt := services.From(ctx).Tutor.
+		Agent(tutor.AgentTutor, tutor.Call{MaxTokens: tutorMaxTokens}).
+		Instructions(turn.System).
+		Prompt(turn.prompt()).
+		Conversation(ai.ConversationID(chat.ConversationID), ai.OwnerFor(chat.UserID)).
+		MaxConversationMessages(tutorMaxHistory).
+		Meta("question", turn.Question).
+		Meta("selection", turn.Selection).
+		// An answer that was cut off before its first word is saved empty,
+		// and some models refuse an empty message.
+		PrepareStep(func(_ context.Context, step *ai.PendingStep) error {
+			step.Messages = slices.DeleteFunc(slices.Clone(step.Messages), func(m ai.Message) bool { return m.Text() == "" })
+			return nil
+		})
+	// The answer ends before another question can take the chat.
+	askCtx, cancel := context.WithTimeout(ctx, models.TutorAnswerLimit-10*time.Second)
+	defer cancel()
+	answer, usage, err := tutor.Ask(askCtx, prompt, func(ev ai.StreamEvent[string]) error {
+		switch ev.Kind {
+		case ai.StreamEventStart:
+			if chat.ConversationID == "" {
+				return chat.SetConversation(ctx, ev.ConversationID)
+			}
+		case ai.StreamEventTextDelta:
+			_ = emit(web.Event{Name: "delta", Data: ev.Delta})
+		}
+		return nil
+	})
+	cutOff := errors.Is(err, tutor.ErrCutOff)
+	if err != nil && !cutOff && answer == "" {
+		usage = tutor.Usage{}
+	}
+	if err := models.AddTutorUsage(ctx, chat.UserID, usage.PromptTokens, usage.CompletionTokens); err != nil {
+		slog.ErrorContext(ctx, "tutor usage not saved", "error", err)
+	}
+
+	switch {
+	case errors.Is(err, tutor.ErrOffline):
+		slog.WarnContext(ctx, "tutor offline", "error", err)
+		return emit(web.Event{Name: "offline", Data: "The tutor is offline."})
+	case cutOff:
+		slog.WarnContext(ctx, "tutor answer cut off", "chars", len(answer))
+		if answer == "" {
+			return emit(web.Event{Name: "error", Data: "The tutor gave no answer. Ask a shorter question."})
+		}
+		return emit(web.Event{Name: "error", Data: "The answer is cut off. Ask a shorter question."})
+	case err != nil:
+		slog.ErrorContext(ctx, "tutor answer failed", "error", err)
+		return emit(web.Event{Name: "error", Data: "The tutor is not available."})
+	}
+	return emit(web.Event{Name: "usage", Data: usage})
+}
+
+// learnerContext adds the code and the test output to the system prompt. Each part has a length limit.
 func learnerContext(form TutorQuestionForm) string {
 	var b strings.Builder
-	if form.Selection != "" {
-		fmt.Fprintf(&b, "\n\nThe learner selected this text in the lesson:\n\n> %s", strings.ReplaceAll(form.Selection, "\n", "\n> "))
-	}
 	if len(form.Files) > 0 {
 		b.WriteString("\n\nThe code of the learner:")
 		left := tutorCodeContext

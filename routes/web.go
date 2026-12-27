@@ -27,6 +27,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	lessonCompletionHandler := handlers.NewLessonCompletionHandler()
 	lessonSolutionHandler := handlers.NewLessonSolutionHandler()
 	tutorAnswerHandler := handlers.NewTutorAnswerHandler()
+	tutorChatHandler := handlers.NewTutorChatHandler()
 	runsHandler := handlers.NewRunsHandler()
 	runStopsHandler := handlers.NewRunStopsHandler()
 	formatsHandler := handlers.NewFormatsHandler()
@@ -118,6 +119,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/courses/{course}/lessons/{lesson}/completion", lessonCompletionHandler.Store).Name("lessons.completion.store")
 		route.JSON().Post("/courses/{course}/lessons/{lesson}/solution", lessonSolutionHandler.Store).Name("lessons.solution.store")
 		route.JSON().Post("/courses/{course}/lessons/{lesson}/quiz-answers", quizAnswersHandler.Store).Name("lessons.quiz-answers.store")
+		route.JSON().Get("/courses/{course}/lessons/{lesson}/tutor-chat", tutorChatHandler.Show).Name("lessons.tutor-chat.show")
+		route.JSON().Delete("/courses/{course}/lessons/{lesson}/tutor-chat", tutorChatHandler.Destroy).Name("lessons.tutor-chat.destroy")
 
 		// The admin manages the students. A student gets 403 here.
 		route.Middleware(access.Admin{}).Group(func(route *routing.Router) {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
@@ -137,6 +138,9 @@ func (f *PracticeExplanationForm) Rules() validation.Rules {
 // A reasoning model at minimal effort used up to 167 tokens (LEN-097).
 const explainMaxTokens = 600
 
+// explainTimeout stops a provider that does not answer.
+const explainTimeout = 2 * time.Minute
+
 // Store grades the explanation and saves it. It uses the tutor rate limit
 // and the monthly token cap. It returns 200 with the grade (0 to 3) and the
 // feedback, or 503 with offline true when the tutor cannot be reached.
@@ -178,7 +182,7 @@ func (h *PracticeExplanationsHandler) Store(r *web.Request) *web.Response {
 	grader := services.From(r).Tutor.
 		Agent(tutor.AgentGrader, tutor.Call{MaxTokens: explainMaxTokens, JSON: true}).
 		Instructions(practice.ExplainSystem)
-	ctx, cancel := context.WithTimeout(r, tutorTimeout)
+	ctx, cancel := context.WithTimeout(r, explainTimeout)
 	defer cancel()
 	reply, usage, err := tutor.Ask(ctx, grader.Prompt(practice.ExplainPrompt(p, run.Files.V, form.Text)), nil)
 	if uerr := models.AddTutorUsage(context.WithoutCancel(r), user.ID, usage.PromptTokens, usage.CompletionTokens); uerr != nil {

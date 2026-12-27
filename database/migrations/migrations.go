@@ -1,6 +1,9 @@
 package migrations
 
-import "go.laravel.com/db"
+import (
+	"go.laravel.com/ai"
+	"go.laravel.com/db"
+)
 
 var All = []db.Migration{
 	{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
@@ -32,4 +35,6 @@ var All = []db.Migration{
 	{Name: "2026_12_14_000002_create_practice_flags_table", Run: createPracticeFlagsTable},
 	{Name: "2026_12_14_000003_create_solution_views_table", Run: createSolutionViewsTable},
 	{Name: "2026_12_27_000000_add_path_id_to_users_table", Run: addPathIDToUsersTable},
+	{Name: "2026_12_27_000001_create_ai_tables", Run: ai.CreateTables},
+	{Name: "2026_12_27_000002_create_tutor_chats_table", Run: createTutorChatsTable},
 }

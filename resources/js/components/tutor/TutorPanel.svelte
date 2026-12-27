@@ -373,7 +373,7 @@
                 rows="2"
                 maxlength="2000"
                 placeholder="Ask about this lesson"
-                class="min-h-12 flex-1 resize-none bg-transparent py-1 text-sm outline-none max-sm:text-base placeholder:text-muted-foreground"
+                class="field-sizing-content max-h-44 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-1 text-sm outline-none max-sm:text-base placeholder:text-muted-foreground"
             ></textarea>
             <button
                 type="submit"

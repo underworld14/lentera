@@ -114,16 +114,33 @@ func TestTheDashboardShowsThePathThatTheStudentFollows(t *testing.T) {
 	}
 	client := tests.New(t, laraveltest.Env(map[string]string{"CONTENT_DIR": dir}))
 
-	for course, path := range map[string]string{"sample-go-basics": "short-path", "sample-checks": "long-path"} {
-		user := client.Create(factories.User)
-		if _, err := models.CompleteLesson(client.Context(), user.ID, course, "001-welcome"); err != nil {
+	// Both paths have the course, so the progress is equal: the first path
+	// shows, also when the student jumped over a course of it (LEN-128).
+	user, other := client.Create(factories.User), client.Create(factories.User)
+	for _, u := range []models.User{user, other} {
+		if _, err := models.CompleteLesson(client.Context(), u.ID, "sample-go-basics", "001-welcome"); err != nil {
 			t.Fatal(err)
 		}
-		client.ActingAs(&user).Get("/dashboard").AssertOK().AssertProp("path.id", path).AssertProp("finished", "")
+		client.ActingAs(&u).Get("/dashboard").AssertOK().AssertProp("path.id", "long-path").AssertProp("finished", "")
+		client.ActingAs(&u).Get("/paths").AssertOK().AssertProp("paths.0.recent", true).AssertProp("paths.1.recent", false)
 	}
 
+	// The choice of the student wins, and it is only theirs.
+	client.ActingAs(&user).Put("/paths/short-path/follow", nil).
+		AssertRedirect("/courses/sample-go-basics/lessons/002-variables-quiz")
+	reload(t, client, &user)
+	client.ActingAs(&user).Get("/dashboard").AssertOK().AssertProp("path.id", "short-path")
+	client.ActingAs(&user).Get("/paths").AssertOK().AssertProp("paths.0.recent", false).AssertProp("paths.1.recent", true)
+	client.ActingAs(&other).Get("/dashboard").AssertOK().AssertProp("path.id", "long-path")
+	client.ActingAs(&user).Put("/paths/missing/follow", nil).AssertNotFound()
+	client.ActingAs(&user).Get("/dashboard").AssertOK().AssertProp("path.id", "short-path")
+
+	// A path that left the catalog no longer counts.
+	user.PathID = "old-path"
+	client.ActingAs(&user).Get("/dashboard").AssertOK().AssertProp("path.id", "long-path")
+
 	// A done course names itself and gives the next course of the path.
-	user := client.Create(factories.User)
+	user = client.Create(factories.User)
 	completeLessons(t, client, user.ID, map[string]string{
 		"001-welcome": "reading", "002-variables-quiz": "quiz", "003-print-greeting": "challenge",
 		"004-sum-a-slice": "challenge", "005-count-words": "challenge", "006-local-project": "project",

@@ -52,7 +52,7 @@ func (h *DashboardHandler) Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	path, slug, latest := homeCourse(catalog, activities)
+	path, slug, latest := homeCourse(catalog, activities, user.PathID)
 	var next *homeLesson
 	street := []courseChapter{}
 	if shown := cmp.Or(slug, latest); shown != "" {
@@ -84,7 +84,7 @@ func (h *DashboardHandler) Show(r *web.Request) *web.Response {
 // open, it is the current course of the path of the last completion, or of
 // the first path on day one. The slug is "" when that path is done. The
 // latest course is the one with the last completion.
-func homeCourse(catalog content.Catalog, activities map[string]models.CourseActivity) (path *pathSummary, slug, latest string) {
+func homeCourse(catalog content.Catalog, activities map[string]models.CourseActivity, chosen string) (path *pathSummary, slug, latest string) {
 	for _, c := range catalog.Courses {
 		a, ok := activities[c.Slug]
 		if !ok {
@@ -101,7 +101,7 @@ func homeCourse(catalog content.Catalog, activities map[string]models.CourseActi
 	if len(catalog.Paths) == 0 {
 		return nil, slug, latest
 	}
-	followed := followedPath(catalog, activities, cmp.Or(slug, latest))
+	followed := followedPath(catalog, activities, chosen, cmp.Or(slug, latest))
 	if slug == "" {
 		if c := slices.IndexFunc(followed.Courses, func(c pathCourse) bool { return c.State == stateCurrent }); c != -1 {
 			slug = followed.Courses[c].Slug
@@ -110,26 +110,24 @@ func homeCourse(catalog content.Catalog, activities map[string]models.CourseActi
 	return &followed, slug, latest
 }
 
-// followedPath picks the path that the student follows, because paths share
-// courses. Of the paths with the course, it is the one with the most done
-// lessons, then the one with the fewest open lessons before the course, then
-// the first one. Without such a path, it is the first path.
-func followedPath(catalog content.Catalog, activities map[string]models.CourseActivity, course string) pathSummary {
-	best, fewest := -1, 0
+// followedPath gives the path that the student chose. Without a choice, it
+// guesses, because paths share courses: of the paths with the course, it is
+// the one with the most done lessons, then the first one. Without such a
+// path, it is the first path. The order of the courses tells nothing here,
+// because students jump over courses.
+func followedPath(catalog content.Catalog, activities map[string]models.CourseActivity, chosen, course string) pathSummary {
+	best := -1
 	paths := make([]pathSummary, len(catalog.Paths))
 	for i, p := range catalog.Paths {
 		paths[i] = summarizePath(p, catalog.Courses, activities)
-		at := slices.IndexFunc(paths[i].Courses, func(c pathCourse) bool { return c.Slug == course })
-		if at == -1 {
+		if p.ID == chosen {
+			return paths[i]
+		}
+		if !slices.Contains(p.Courses, course) {
 			continue
 		}
-		open := 0
-		for _, c := range paths[i].Courses[:at] {
-			open += c.Lessons - c.Done
-		}
-		if best == -1 || paths[i].DoneLessons > paths[best].DoneLessons ||
-			(paths[i].DoneLessons == paths[best].DoneLessons && open < fewest) {
-			best, fewest = i, open
+		if best == -1 || paths[i].DoneLessons > paths[best].DoneLessons {
+			best = i
 		}
 	}
 	return paths[max(best, 0)]

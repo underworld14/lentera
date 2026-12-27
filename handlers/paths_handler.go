@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"time"
 
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
@@ -49,8 +48,8 @@ type pathSummary struct {
 	Courses     []pathCourse `json:"courses"`
 }
 
-// pathCard is a path on the index page. Recent marks the one path whose
-// current course has the latest activity, so the page has one main action.
+// pathCard is a path on the index page. Recent marks the one path that the
+// home page shows, so the page has one main action.
 type pathCard struct {
 	pathSummary
 	Next   *nextLesson `json:"next"`
@@ -73,11 +72,11 @@ func (h *PathsHandler) Index(r *web.Request) *web.Response {
 	paths := make([]pathSummary, 0, len(catalog.Paths))
 	cards := make([]pathCard, 0, len(catalog.Paths))
 	nexts := map[string]*nextLesson{}
-	var latest time.Time
-	recent := -1
+	chosen := models.CurrentUser(r).PathID
+	followed, _, _ := homeCourse(catalog, activities, chosen)
 	for _, p := range catalog.Paths {
 		path := summarizePath(p, catalog.Courses, activities)
-		card := pathCard{pathSummary: path}
+		card := pathCard{pathSummary: path, Recent: path.ID == followed.ID && (path.DoneLessons > 0 || path.ID == chosen)}
 		if slug := currentCourse(path); slug != "" {
 			if _, ok := nexts[slug]; !ok {
 				if nexts[slug], err = firstOpenLesson(r, slug); err != nil {
@@ -85,15 +84,9 @@ func (h *PathsHandler) Index(r *web.Request) *web.Response {
 				}
 			}
 			card.Next = nexts[slug]
-			if at := activities[slug].LastAt; at.After(latest) {
-				latest, recent = at, len(cards)
-			}
 		}
 		paths = append(paths, path)
 		cards = append(cards, card)
-	}
-	if recent != -1 {
-		cards[recent].Recent = true
 	}
 
 	head.Merge(r, head.Head{Title: "Career paths"})
@@ -128,6 +121,40 @@ func (h *PathsHandler) Show(r *web.Request) *web.Response {
 		"path": path,
 		"next": next,
 	})
+}
+
+// FollowedPathHandler saves the path that the student chose.
+type FollowedPathHandler struct{}
+
+func NewFollowedPathHandler() *FollowedPathHandler {
+	return &FollowedPathHandler{}
+}
+
+// Update saves the path and goes to the lesson to continue. A done path goes
+// to its own page.
+func (h *FollowedPathHandler) Update(r *web.Request) *web.Response {
+	catalog, activities, err := pathData(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	i := slices.IndexFunc(catalog.Paths, func(p content.Path) bool { return p.ID == r.PathValue("path") })
+	if i == -1 {
+		return web.Abort(http.StatusNotFound)
+	}
+	path := summarizePath(catalog.Paths[i], catalog.Courses, activities)
+	if err := models.FollowPath(r, models.CurrentUser(r).ID, path.ID); err != nil {
+		return web.Fail(err)
+	}
+	if slug := currentCourse(path); slug != "" {
+		next, err := firstOpenLesson(r, slug)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if next != nil {
+			return web.RedirectRoute("lessons.show", "course", next.Course, "lesson", next.ID)
+		}
+	}
+	return web.RedirectRoute("paths.show", "path", path.ID)
 }
 
 func pathData(r *web.Request) (content.Catalog, map[string]models.CourseActivity, error) {

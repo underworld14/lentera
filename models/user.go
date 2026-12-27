@@ -6,7 +6,10 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/mail"
+	"go.laravel.com/model"
 )
 
 type User struct {
@@ -19,6 +22,8 @@ type User struct {
 	DailyGoalXP     int        `json:"daily_goal_xp" db:"daily_goal_xp,default"`
 	// OnboardedAt is nil until the user finishes or skips onboarding.
 	OnboardedAt *time.Time `json:"onboarded_at"`
+	// PathID is the career path that the user chose, or "".
+	PathID string `json:"path_id"`
 	// IsAdmin marks the one admin. Everyone else is a student.
 	IsAdmin bool `json:"is_admin"`
 	// MustChangePassword is true while a student signs in with the
@@ -38,6 +43,13 @@ func (u User) Disabled() bool {
 
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
+}
+
+// FollowPath saves the career path that the user chose.
+func FollowPath(ctx context.Context, userID int64, pathID string) error {
+	_, err := model.Query[User]().WhereEq("id", userID).
+		Update(ctx, db.Values{"path_id": pathID, "updated_at": date.Now(ctx)})
+	return err
 }
 
 func (u User) MailAddress() mail.Address {

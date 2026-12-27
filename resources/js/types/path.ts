@@ -22,7 +22,7 @@ export interface PathSummary {
     courses: PathCourse[];
 }
 
-// A path on the index page. recent: the path with the latest activity, which gets the main action.
+// A path on the index page. recent: the path that Home shows, which gets the main action.
 export interface PathCard extends PathSummary {
     next: NextLesson | null;
     recent: boolean;

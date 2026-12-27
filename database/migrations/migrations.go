@@ -31,4 +31,5 @@ var All = []db.Migration{
 	{Name: "2026_12_14_000001_add_roles_to_users_table", Run: addRolesToUsersTable},
 	{Name: "2026_12_14_000002_create_practice_flags_table", Run: createPracticeFlagsTable},
 	{Name: "2026_12_14_000003_create_solution_views_table", Run: createSolutionViewsTable},
+	{Name: "2026_12_27_000000_add_path_id_to_users_table", Run: addPathIDToUsersTable},
 }

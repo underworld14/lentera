@@ -50,10 +50,6 @@
         return path.languages.flatMap((key) => (languages[key] ? [{ key, ...languages[key] }] : []));
     }
 
-    function lessonHref(path: PathCard): string {
-        return path.next ? `/courses/${path.next.course}/lessons/${path.next.id}` : `/paths/${path.id}`;
-    }
-
     function plural(n: number, word: string): string {
         return `${n} ${word}${n === 1 ? '' : 's'}`;
     }
@@ -217,7 +213,8 @@
                                 </p>
                                 {#if current}
                                     <Link
-                                        href={lessonHref(path)}
+                                        href={`/paths/${path.id}/follow`}
+                                        method="put"
                                         class={cn(
                                             buttonVariants({ variant: path.recent ? 'default' : 'outline' }),
                                             'relative z-10 pr-3.5 max-sm:h-11',

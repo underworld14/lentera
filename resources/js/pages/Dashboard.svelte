@@ -54,7 +54,15 @@
             ? `Chapter ${chapter.number}, ${chapter.title}: ${chapter.done} of ${count(chapter.lessons.length, 'lesson')} done`
             : `${finished}: all chapters done`,
     );
-    const openCourses = $derived(path ? path.courses.filter((c) => c.state !== 'done').slice(0, 4) : []);
+    // The list starts at the current course. The open courses that the student jumped over come last.
+    const openCourses = $derived.by(() => {
+        const courses = path?.courses ?? [];
+        const at = Math.max(
+            courses.findIndex((c) => c.state === 'current'),
+            0,
+        );
+        return [...courses.slice(at), ...courses.slice(0, at)].filter((c) => c.state !== 'done').slice(0, 4);
+    });
     const lessonHref = $derived(next ? `/courses/${next.course}/lessons/${next.id}` : '');
 
     const radius = 24;

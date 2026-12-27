@@ -86,7 +86,7 @@
                     {path.doneCourses} / {path.courses.length} courses
                 </span>
                 {#if next}
-                    <Link href={`/courses/${next.course}/lessons/${next.id}`} class={buttonVariants()}>
+                    <Link href={`/paths/${path.id}/follow`} method="put" class={buttonVariants()}>
                         Continue lesson {Number(next.number) || next.number}
                     </Link>
                 {:else if path.courses.length}

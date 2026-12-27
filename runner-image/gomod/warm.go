@@ -18,6 +18,8 @@ import (
 	_ "github.com/cloudwego/eino/flow/agent/react"
 	_ "github.com/cloudwego/eino/schema"
 	_ "go.laravel.com"
+	_ "go.laravel.com/ai"
+	_ "go.laravel.com/aitest"
 	_ "go.laravel.com/auth"
 	_ "go.laravel.com/cache"
 	_ "go.laravel.com/config"

@@ -253,6 +253,8 @@ async def test_main() -> None:
 // (runner-image/gomod, LEN-075).
 func TestDockerRunsLaravelAndEinoLessonCode(t *testing.T) {
 	d := dockerSandbox(t)
+	// The limit of the app. A first build takes about 3 seconds.
+	d.TimeLimit = 10 * time.Second
 	main := `package main
 
 import (

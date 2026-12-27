@@ -175,12 +175,12 @@ func (h *PracticeExplanationsHandler) Store(r *web.Request) *web.Response {
 		return web.Invalid("text", "The tutor budget for this month is used up. It starts again next month.")
 	}
 
-	reply, usage, err := tutor.Complete(r, services.From(r).Tutor, tutor.Request{
-		System:    practice.ExplainSystem,
-		Messages:  []tutor.Message{{Role: tutor.RoleUser, Content: practice.ExplainPrompt(p, run.Files.V, form.Text)}},
-		MaxTokens: explainMaxTokens,
-		JSON:      true,
-	})
+	grader := services.From(r).Tutor.
+		Agent(tutor.AgentGrader, tutor.Call{MaxTokens: explainMaxTokens, JSON: true}).
+		Instructions(practice.ExplainSystem)
+	ctx, cancel := context.WithTimeout(r, tutorTimeout)
+	defer cancel()
+	reply, usage, err := tutor.Ask(ctx, grader.Prompt(practice.ExplainPrompt(p, run.Files.V, form.Text)), nil)
 	if uerr := models.AddTutorUsage(context.WithoutCancel(r), user.ID, usage.PromptTokens, usage.CompletionTokens); uerr != nil {
 		slog.ErrorContext(r, "tutor usage not saved", "error", uerr)
 	}

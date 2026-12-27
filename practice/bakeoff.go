@@ -27,7 +27,7 @@ const (
 type Candidate struct {
 	Name  string
 	Model string
-	LLM   tutor.Tutor
+	LLM   tutor.Config
 	// Price is the price in US dollars of one million prompt and
 	// completion tokens. It gives the cost of a reply without a provider
 	// cost. It is nil when the owner gave no price.

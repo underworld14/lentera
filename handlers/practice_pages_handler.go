@@ -16,7 +16,6 @@ import (
 	"app/models"
 	"app/practice"
 	"app/services"
-	"app/tutor"
 )
 
 // PracticeFeatures turns on the parts of the practice pages that need more
@@ -32,9 +31,9 @@ type PracticeFeatures struct {
 func practiceFeatures(r *web.Request) PracticeFeatures {
 	s := services.From(r)
 	return PracticeFeatures{
-		Generate: tutor.Ready(s.Generator),
+		Generate: s.Generator.Ready(),
 		Flag:     true,
-		Explain:  tutor.Ready(s.Tutor),
+		Explain:  s.Tutor.Ready(),
 	}
 }
 
@@ -347,9 +346,9 @@ const (
 func generatorState(r *web.Request) string {
 	llm := services.From(r).Generator
 	switch {
-	case !tutor.Ready(llm):
+	case !llm.Ready():
 		return GeneratorNotConfigured
-	case !tutor.Reachable(r, llm):
+	case !llm.Reachable(r):
 		return GeneratorUnreachable
 	}
 	return GeneratorReady

@@ -23,15 +23,14 @@ type Services struct {
 	// a Drive file id. The file is not committed.
 	VideoMap string
 	// Markdown renders lesson text. Media links point to the media route.
-	Markdown    *render.Renderer
-	Tutor       tutor.Tutor
+	Markdown *render.Renderer
+	// Tutor asks LLM_MODEL. It answers questions and grades explanations.
+	Tutor       tutor.Config
 	TutorLimits TutorLimits
-	// Generator is the LLM client of the practice problem generator. It
-	// uses GENERATOR_MODEL, or LLM_MODEL when that is empty.
-	Generator tutor.Tutor
-	// GeneratorLLM is the configuration of Generator. The bake-off and the
-	// stock commands build clients for other models from it.
-	GeneratorLLM tutor.Config
+	// Generator asks for practice problems. It uses GENERATOR_MODEL, or
+	// LLM_MODEL when that is empty. The bake-off and the stock commands
+	// change its model.
+	Generator tutor.Config
 	// BakeOffModels maps the bake-off model names to provider model ids,
 	// as "name=provider/id,...". It comes from BAKEOFF_MODEL_MAP.
 	BakeOffModels string
@@ -92,9 +91,8 @@ func New(env *config.Env, app *laravel.App) Services {
 		MaterialsDir:       materialsDir,
 		CLIDir:             appPath(base, env.String("CLI_DIR", "")),
 		PracticeConcepts:   practiceConcepts,
-		Tutor:              tutor.NewClient(llm),
-		Generator:          tutor.NewClient(generator),
-		GeneratorLLM:       generator,
+		Tutor:              llm,
+		Generator:          generator,
 		BakeOffModels:      env.String("BAKEOFF_MODEL_MAP", ""),
 		BakeOffPrices:      env.String("BAKEOFF_PRICES", ""),
 		GenerationsPerHour: env.Int("GENERATIONS_PER_HOUR", 20),

@@ -121,7 +121,7 @@ The file is `$MATERIALS_DIR/practice-concepts.json`, or the path in `PRACTICE_CO
 
 `practice/generator.go`, `practice/generation.go` and `practice/mutate.go` make new problems with the LLM. The `GenerateProblem` job runs `practice.Produce` for one row of `practice_generations`. Its status goes from `generating` to `verifying`, then to `ready` or `rejected`.
 
-1. The job asks the LLM through the tutor client (`GENERATOR_MODEL`, or `LLM_MODEL` when it is empty) in JSON mode, with `provider.require_parameters: true`. The reply is one object: `{title, statement, property, cases: [{description, input, expected}], reference}`. The input keys give the parameters in order. The tokens count in `tutor_usage`.
+1. The job asks the LLM with the `practice-generator` agent of the `tutor` package (`GENERATOR_MODEL`, or `LLM_MODEL` when it is empty) in JSON mode, with `provider.require_parameters: true`. The reply is one object: `{title, statement, property, cases: [{description, input, expected}], reference}`. The input keys give the parameters in order. The tokens count in `tutor_usage`.
 2. The reply goes through `ParseCanonical` and `Generate`, as the bank problems do. It must have 4 to 30 cases and no error cases. The reference becomes the solution file. It is never in a page.
 3. Each case gets a key: the compact JSON of the inputs and the expected result. The hash is the SHA-256 of the sorted keys, so the order of the cases, their descriptions and the function name do not change it. The same hash as a bank problem is a duplicate.
 4. The sandbox runs the reference. It must pass.

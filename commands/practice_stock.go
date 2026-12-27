@@ -85,13 +85,9 @@ func (p *PracticeStock) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 
-	llm, modelID := s.Generator, s.GeneratorLLM.Model
-	if p.batch {
-		cfg := s.GeneratorLLM
-		if !strings.HasSuffix(cfg.Model, ":batch") {
-			cfg.Model += ":batch"
-		}
-		llm, modelID = tutor.NewClient(cfg), cfg.Model
+	llm := s.Generator
+	if p.batch && !strings.HasSuffix(llm.Model, ":batch") {
+		llm.Model += ":batch"
 	}
 
 	rows := make([]stockRow, len(concepts))
@@ -105,13 +101,13 @@ func (p *PracticeStock) Run(ctx context.Context, c *console.Console) error {
 		printStock(c, rows)
 		return nil
 	}
-	c.Linef("The run sends %d to %d generator requests to %s.", need, need*stockTries, modelID)
+	c.Linef("The run sends %d to %d generator requests to %s.", need, need*stockTries, llm.Model)
 	if !p.yes {
 		printStock(c, rows)
 		c.Line("Nothing was sent. Run the command again with --yes to call the provider.")
 		return nil
 	}
-	if !tutor.Ready(llm) {
+	if !llm.Ready() {
 		return errors.New("the generator is not set up: set LLM_API_KEY and GENERATOR_MODEL or LLM_MODEL")
 	}
 
@@ -158,7 +154,7 @@ func (p *PracticeStock) Run(ctx context.Context, c *console.Console) error {
 // that is not a rejection, such as a provider error or a stopped sandbox,
 // rejects the row with llm_error, as the job does after its last try, and
 // returns.
-func stockOne(ctx context.Context, llm tutor.Tutor, s *services.Services, userID int64, concept, lang string) (models.PracticeGeneration, error) {
+func stockOne(ctx context.Context, llm tutor.Config, s *services.Services, userID int64, concept, lang string) (models.PracticeGeneration, error) {
 	now := date.Now(ctx)
 	g := models.PracticeGeneration{
 		UserID: userID, Concept: concept, Language: lang,

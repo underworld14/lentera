@@ -19,7 +19,6 @@ import (
 	"app/models"
 	"app/practice"
 	"app/services"
-	"app/tutor"
 )
 
 // BakeOffModels are the candidate names of LEN-034. The owner maps each
@@ -99,7 +98,7 @@ func (b *PracticeBakeOff) Run(ctx context.Context, c *console.Console) error {
 		c.Line("Nothing was sent. Run the command again with --yes to call the provider.")
 		return nil
 	}
-	if s.GeneratorLLM.APIKey == "" {
+	if s.Generator.APIKey == "" {
 		return errors.New("LLM_API_KEY is not set")
 	}
 
@@ -110,9 +109,8 @@ func (b *PracticeBakeOff) Run(ctx context.Context, c *console.Console) error {
 	}
 	trials := make([]practice.Trial, 0, len(candidates))
 	for _, cand := range candidates {
-		cfg := s.GeneratorLLM
-		cfg.Model = cand.Model
-		cand.LLM = tutor.NewClient(cfg)
+		cand.LLM = s.Generator
+		cand.LLM.Model = cand.Model
 		c.Linef("Asking %s for %d problems ...", cand.Name, b.count)
 		trial, err := practice.TryCandidate(ctx, cand, s.Sandbox, mixes, b.language)
 		if err != nil {

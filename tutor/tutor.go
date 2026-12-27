@@ -1,14 +1,14 @@
-// Package tutor talks to an OpenAI-compatible chat API (OpenRouter by
-// default) and streams the answer. Handlers use the small Tutor interface,
-// so another client (for example Eino) can replace this one later.
+// Package tutor asks an OpenAI-compatible provider (OpenRouter by default)
+// with Laravel AI. It turns the LLM_* settings into an agent, and gives the
+// same rules for errors and tokens to each caller.
 package tutor
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"iter"
 	"net"
 	"net/http"
 	"net/url"
@@ -16,52 +16,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/openai/openai-go/v4"
-	"github.com/openai/openai-go/v4/option"
-	"github.com/openai/openai-go/v4/shared"
+	"go.laravel.com/ai"
 )
 
-// Tutor streams one answer.
-type Tutor interface {
-	Stream(ctx context.Context, req Request) iter.Seq2[Chunk, error]
-}
-
-// Role tells who wrote a message.
-type Role string
-
+// Agent names. Tests give replies to an agent by its name.
 const (
-	RoleUser      Role = "user"
-	RoleAssistant Role = "assistant"
+	AgentTutor     = "tutor"
+	AgentGenerator = "practice-generator"
+	AgentGrader    = "practice-grader"
 )
-
-// Message is one turn of the conversation.
-type Message struct {
-	Role    Role
-	Content string
-}
-
-// Request is one question with its context.
-type Request struct {
-	System    string
-	Messages  []Message
-	MaxTokens int64
-	// JSON asks for one JSON object as the answer.
-	JSON bool
-	// Cost asks OpenRouter for the cost of the answer (usage accounting).
-	// Usage.Cost then has it.
-	Cost bool
-	// Effort is the reasoning effort of this request, such as "medium" for
-	// a hard task. Empty uses Config.ReasoningEffort. The client sends an
-	// effort only when Config.ReasoningEffort is set, because a model with
-	// no reasoning can refuse the parameter.
-	Effort string
-}
-
-// Chunk is one piece of the answer. The last chunk can carry Usage only.
-type Chunk struct {
-	Text  string
-	Usage *Usage
-}
 
 // Usage counts the tokens of one answer. Cost is in US dollars. It is 0
 // when the provider does not send it.
@@ -104,220 +67,175 @@ type Config struct {
 	FallbackModels []string
 }
 
-// Client is the openai-go implementation of Tutor.
-type Client struct {
-	model     string
-	effort    string
-	fallbacks []string
-	base      string
-	client    openai.Client
-	ready     bool
-
-	mu        sync.Mutex
-	checkedAt time.Time
-	reachable bool
+// Call holds the settings of one kind of request.
+type Call struct {
+	MaxTokens int
+	// Effort is the reasoning effort of this request, such as "medium" for
+	// a hard task. Empty uses Config.ReasoningEffort. An effort is sent only
+	// when Config.ReasoningEffort is set, because a model with no reasoning
+	// can refuse the parameter.
+	Effort string
+	// JSON asks for one JSON object as the answer.
+	JSON bool
+	// Cost asks OpenRouter for the cost of the answer (usage accounting).
+	// Usage.Cost then has it.
+	Cost bool
 }
 
-// NewClient builds a client. It does not call the provider. A client with
-// no key or model returns ErrNotConfigured from Stream.
-func NewClient(cfg Config) *Client {
-	// One retry only: with no internet, the learner sees "Offline" fast.
-	opts := []option.RequestOption{option.WithAPIKey(cfg.APIKey), option.WithMaxRetries(1)}
-	if cfg.BaseURL != "" {
-		opts = append(opts, option.WithBaseURL(strings.TrimRight(cfg.BaseURL, "/")+"/"))
-		if isLoopbackHTTP(cfg.BaseURL) {
-			// A local model server (llama.cpp, Ollama) has no TLS. The SDK
-			// sends the key over plain HTTP only to a loopback address.
-			opts = append(opts, option.WithUnsafeAllowHTTP())
-		}
-	}
-	base := cfg.BaseURL
-	if base == "" {
-		base = "https://api.openai.com/v1"
-	}
-	return &Client{
-		model:     cfg.Model,
-		effort:    cfg.ReasoningEffort,
-		fallbacks: cfg.FallbackModels,
-		base:      base,
-		client:    openai.NewClient(opts...),
-		ready:     cfg.APIKey != "" && cfg.Model != "",
-	}
+// Ready tells if the config has a key and a model. It does not call the
+// provider, so a ready config can still be offline.
+func (c Config) Ready() bool { return c.APIKey != "" && c.Model != "" }
+
+func (c Config) base() string {
+	return strings.TrimRight(cmp.Or(c.BaseURL, "https://api.openai.com/v1"), "/")
 }
 
-// Stream sends the request and yields each piece of text as it arrives.
-func (c *Client) Stream(ctx context.Context, req Request) iter.Seq2[Chunk, error] {
-	return func(yield func(Chunk, error) bool) {
-		if !c.ready {
-			yield(Chunk{}, ErrNotConfigured)
-			return
-		}
+// Agent returns an agent that asks the provider of the config. A run of a
+// config that is not ready stops with ErrNotConfigured before the request.
+func (c Config) Agent(name string, call Call) ai.Definition[string] {
+	target := ai.OpenAICompatible(c.base(), c.APIKey).WithModel(ai.ModelID(c.Model))
+	agent := ai.Agent(name).
+		// The same provider twice is one retry, for example after a 502. It
+		// is only one: with no internet, the learner sees "Offline" fast.
+		Failover(target, target).
 		// Every request asks for it, so OpenRouter uses only providers that
 		// support the parameters of the request, such as max tokens.
-		opts := []option.RequestOption{option.WithJSONSet("provider.require_parameters", true)}
-		if req.Cost {
-			opts = append(opts, option.WithJSONSet("usage.include", true))
-		}
-		if len(c.fallbacks) > 0 {
-			opts = append(opts, option.WithJSONSet("models", append([]string{c.model}, c.fallbacks...)))
-		}
-		stream := c.client.Chat.Completions.NewStreaming(ctx, c.params(req), opts...)
-		defer func() { _ = stream.Close() }()
-
-		cut := false
-		for stream.Next() {
-			chunk := stream.Current()
-			for _, choice := range chunk.Choices {
-				if choice.FinishReason == "length" {
-					cut = true
-				}
-				if choice.Delta.Content != "" && !yield(Chunk{Text: choice.Delta.Content}, nil) {
-					return
-				}
+		Option("provider", map[string]any{"require_parameters": true}).
+		OnStart(func(context.Context, ai.StartInfo) error {
+			if !c.Ready() {
+				return ErrNotConfigured
 			}
-			if u := chunk.Usage; u.TotalTokens > 0 {
-				usage := Usage{PromptTokens: u.PromptTokens, CompletionTokens: u.CompletionTokens, Cost: costOf(u.RawJSON())}
-				if !yield(Chunk{Usage: &usage}, nil) {
-					return
-				}
-			}
-		}
-		if err := stream.Err(); err != nil {
-			yield(Chunk{}, classify(ctx, err))
-		} else if cut {
-			yield(Chunk{}, ErrCutOff)
-		}
+			return nil
+		})
+	if call.MaxTokens > 0 {
+		agent = agent.MaxOutputTokens(call.MaxTokens)
 	}
+	if c.ReasoningEffort != "" {
+		// Reasoning() has no effect on an OpenAI-compatible provider.
+		agent = agent.Option("reasoning_effort", cmp.Or(call.Effort, c.ReasoningEffort))
+	}
+	if len(c.FallbackModels) > 0 {
+		agent = agent.Option("models", append([]string{c.Model}, c.FallbackModels...))
+	}
+	if call.JSON {
+		agent = agent.Option("response_format", map[string]any{"type": "json_object"})
+	}
+	if call.Cost {
+		agent = agent.Option("usage", map[string]any{"include": true})
+	}
+	return agent
 }
 
-// costOf reads the cost that OpenRouter adds to the usage object.
-func costOf(raw string) float64 {
-	var u struct {
-		Cost float64 `json:"cost"`
+// Ask runs one turn and returns the whole answer. It gives each event to
+// each, which can be nil. An error of each stops the answer and returns.
+//
+// An answer that failed or stopped early returns its partial text. When the
+// provider sends no usage, Usage has an estimate: four characters are about
+// one token. When the provider was not reached (ErrOffline,
+// ErrNotConfigured), Usage is zero.
+func Ask(ctx context.Context, turn ai.Pending[string], each func(ai.StreamEvent[string]) error) (string, Usage, error) {
+	var answer strings.Builder
+	var res *ai.Response[string]
+	prompt := 0
+	turn = turn.OnStepStart(func(_ context.Context, step *ai.PendingStep) error {
+		prompt = len(step.Instructions)
+		for _, m := range step.Messages {
+			prompt += len(m.Text())
+		}
+		return nil
+	})
+	estimate := func() Usage {
+		return Usage{PromptTokens: int64((prompt + 3) / 4), CompletionTokens: int64((answer.Len() + 3) / 4)}
 	}
-	if raw == "" || json.Unmarshal([]byte(raw), &u) != nil {
-		return 0
+
+	for ev, err := range turn.Stream(ctx).Events() {
+		if err != nil {
+			err = classify(ctx, err)
+			if errors.Is(err, ErrOffline) || errors.Is(err, ErrNotConfigured) {
+				return answer.String(), Usage{}, err
+			}
+			return answer.String(), estimate(), err
+		}
+		if ev.Kind == ai.StreamEventTextDelta {
+			answer.WriteString(ev.Delta)
+		}
+		if ev.Response != nil {
+			res = ev.Response
+		}
+		if each != nil {
+			if err := each(ev); err != nil {
+				return answer.String(), estimate(), err
+			}
+		}
 	}
-	return u.Cost
+	if res == nil {
+		// The stream ends with no event when the context ends.
+		return answer.String(), estimate(), cmp.Or(ctx.Err(), ai.ErrCancelled)
+	}
+	usage := usageOf(res)
+	if usage.Total() == 0 {
+		usage = estimate()
+	}
+	if res.FinishReason == ai.FinishLength {
+		return answer.String(), usage, ErrCutOff
+	}
+	return answer.String(), usage, nil
+}
+
+// usageOf sums the tokens of the steps, and the cost that OpenRouter adds
+// to the usage object.
+func usageOf(res *ai.Response[string]) Usage {
+	usage := Usage{PromptTokens: int64(res.Usage.InputTokens), CompletionTokens: int64(res.Usage.OutputTokens)}
+	for _, step := range res.Steps {
+		var raw struct {
+			Cost float64 `json:"cost"`
+		}
+		if len(step.RawUsage) > 0 && json.Unmarshal(step.RawUsage, &raw) == nil {
+			usage.Cost += raw.Cost
+		}
+	}
+	return usage
 }
 
 // classify wraps network errors with ErrOffline. An error from the provider
-// API, such as a wrong key, is not an offline error.
+// API, such as a wrong key, is not an offline error, and neither is a
+// context that ended.
 func classify(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return err
 	}
-	var apiErr *openai.Error
-	if errors.As(err, &apiErr) {
-		return err
-	}
-	var netErr net.Error
-	var opErr *net.OpError
-	var dnsErr *net.DNSError
-	if errors.As(err, &opErr) || errors.As(err, &dnsErr) || errors.As(err, &netErr) {
+	if _, ok := errors.AsType[net.Error](err); ok {
 		return fmt.Errorf("%w: %w", ErrOffline, err)
 	}
 	return err
 }
 
-func isLoopbackHTTP(base string) bool {
-	u, err := url.Parse(base)
-	if err != nil || u.Scheme != "http" {
-		return false
-	}
-	if u.Hostname() == "localhost" {
-		return true
-	}
-	ip := net.ParseIP(u.Hostname())
-	return ip != nil && ip.IsLoopback()
-}
-
-func (c *Client) params(req Request) openai.ChatCompletionNewParams {
-	var messages []openai.ChatCompletionMessageParamUnion
-	if req.System != "" {
-		messages = append(messages, openai.SystemMessage(req.System))
-	}
-	for _, m := range req.Messages {
-		if m.Role == RoleAssistant {
-			messages = append(messages, openai.AssistantMessage(m.Content))
-		} else {
-			messages = append(messages, openai.UserMessage(m.Content))
-		}
-	}
-	params := openai.ChatCompletionNewParams{
-		Model:         c.model,
-		Messages:      messages,
-		StreamOptions: openai.ChatCompletionStreamOptionsParam{IncludeUsage: openai.Bool(true)},
-	}
-	if req.MaxTokens > 0 {
-		params.MaxCompletionTokens = openai.Int(req.MaxTokens)
-	}
-	if c.effort != "" {
-		effort := c.effort
-		if req.Effort != "" {
-			effort = req.Effort
-		}
-		params.ReasoningEffort = shared.ReasoningEffort(effort)
-	}
-	if req.JSON {
-		params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{
-			OfJSONObject: &shared.ResponseFormatJSONObjectParam{},
-		}
-	}
-	return params
-}
-
-// Complete reads the whole answer of a request. When the provider sends no
-// usage, Usage has an estimate: four characters are about one token. When
-// the provider was not reached (ErrOffline, ErrNotConfigured), Usage is zero.
-func Complete(ctx context.Context, t Tutor, req Request) (string, Usage, error) {
-	var answer strings.Builder
-	var usage *Usage
-	for chunk, err := range t.Stream(ctx, req) {
-		if errors.Is(err, ErrOffline) || errors.Is(err, ErrNotConfigured) {
-			return answer.String(), Usage{}, err
-		}
-		if err != nil {
-			return answer.String(), estimate(req, answer.String(), usage), err
-		}
-		answer.WriteString(chunk.Text)
-		if chunk.Usage != nil {
-			usage = chunk.Usage
-		}
-	}
-	return answer.String(), estimate(req, answer.String(), usage), nil
-}
-
-func estimate(req Request, answer string, usage *Usage) Usage {
-	if usage != nil {
-		return *usage
-	}
-	prompt := len(req.System)
-	for _, m := range req.Messages {
-		prompt += len(m.Content)
-	}
-	return Usage{PromptTokens: int64((prompt + 3) / 4), CompletionTokens: int64((len(answer) + 3) / 4)}
-}
-
-// Ready tells if the client has a key and a model. It does not call the
-// provider, so a ready client can still be offline.
-func (c *Client) Ready() bool { return c.ready }
-
 // reachableFor is how long one Reachable result stays valid.
 const reachableFor = 15 * time.Second
+
+type probe struct {
+	at        time.Time
+	reachable bool
+}
+
+var (
+	probesMu sync.Mutex
+	probes   = map[string]probe{}
+)
 
 // Reachable tells if the provider host accepts a TCP connection. When a
 // proxy is set for the base URL, it dials the proxy. It sends no request,
 // so it costs nothing. The result stays valid for 15 seconds.
-func (c *Client) Reachable(ctx context.Context) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if !c.checkedAt.IsZero() && time.Since(c.checkedAt) < reachableFor {
-		return c.reachable
+func (c Config) Reachable(ctx context.Context) bool {
+	base := c.base()
+	probesMu.Lock()
+	defer probesMu.Unlock()
+	if p, ok := probes[base]; ok && time.Since(p.at) < reachableFor {
+		return p.reachable
 	}
-	c.reachable = dial(ctx, c.base)
-	c.checkedAt = time.Now()
-	return c.reachable
+	reachable := dial(ctx, base)
+	probes[base] = probe{at: time.Now(), reachable: reachable}
+	return reachable
 }
 
 func dial(ctx context.Context, base string) bool {
@@ -345,24 +263,4 @@ func dial(ctx context.Context, base string) bool {
 	}
 	_ = conn.Close()
 	return true
-}
-
-// Reachable tells if t can reach its provider now. A Tutor that does not
-// tell, such as a test fake, is reachable.
-func Reachable(ctx context.Context, t Tutor) bool {
-	if t == nil {
-		return false
-	}
-	r, ok := t.(interface{ Reachable(context.Context) bool })
-	return !ok || r.Reachable(ctx)
-}
-
-// Ready tells if t can send requests. A Tutor that does not tell, such as
-// a test fake, is ready.
-func Ready(t Tutor) bool {
-	if t == nil {
-		return false
-	}
-	r, ok := t.(interface{ Ready() bool })
-	return !ok || r.Ready()
 }

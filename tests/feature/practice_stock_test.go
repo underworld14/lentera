@@ -1,11 +1,10 @@
 package feature_test
 
 import (
-	"context"
-	"fmt"
-	"iter"
-	"sync"
 	"testing"
+
+	"go.laravel.com/ai"
+	"go.laravel.com/aitest"
 
 	"app/database/factories"
 	"app/models"
@@ -17,22 +16,6 @@ import (
 
 // New test file: the offline stock command (LEN-062) is new.
 
-// scripted is a generator that gives its replies in turn.
-type scripted struct {
-	mu      sync.Mutex
-	replies []string
-	usage   tutor.Usage
-	asked   int
-}
-
-func (s *scripted) Stream(ctx context.Context, req tutor.Request) iter.Seq2[tutor.Chunk, error] {
-	s.mu.Lock()
-	text := s.replies[s.asked%len(s.replies)]
-	s.asked++
-	s.mu.Unlock()
-	return (&tutor.Fake{Chunks: []string{text}, Usage: s.usage}).Stream(ctx, req)
-}
-
 func TestTheStockCommandFillsEachConceptAndResumes(t *testing.T) {
 	client := tests.New(t)
 	svc := services.From(client.Context())
@@ -42,21 +25,20 @@ func TestTheStockCommandFillsEachConceptAndResumes(t *testing.T) {
 	owner := client.Create(factories.User.State(factories.Admin))
 	practiceProblem(t, client, "basic", 600, "basics")
 	practiceProblem(t, client, "loop", 853, "loops")
-	llm := &scripted{usage: tutor.Usage{PromptTokens: 30, CompletionTokens: 20}, replies: []string{
+	llm := tests.FakeAI(client)
+	for _, text := range []string{
 		"Sorry, here is a problem about ages.",
 		ageDraft("Club entry", "isAdult", adultRef, 5, 17, 18, 30, 0),
 		ageDraft("Bus ticket", "isAdult", adultRef, 7, 16, 18, 45, 3),
-	}}
-	svc.Generator = llm
-	svc.GeneratorLLM.Model = "acme/gen"
+	} {
+		llm.For(tutor.AgentGenerator, aitest.Text(text).WithUsage(ai.Usage{InputTokens: 30, OutputTokens: 20}))
+	}
 
 	// The test unlock file locks loops, so the default is basics only.
 	client.Command("practice:stock --per-concept 2").AssertSuccessful().
 		AssertOutputContains("Stock target: 2 verified go problems per concept, 1 concepts, 1 problems missing.").
 		AssertOutputContains("Nothing was sent")
-	if llm.asked != 0 {
-		t.Fatalf("requests without --yes = %d", llm.asked)
-	}
+	llm.AssertPromptedCount(0)
 
 	// A flagged problem is not stock: practice never picks it.
 	flagged := practiceProblem(t, client, "flagged", 700, "basics")
@@ -74,9 +56,7 @@ func TestTheStockCommandFillsEachConceptAndResumes(t *testing.T) {
 	client.Command("practice:stock --per-concept 2 --concepts basics,loops --yes").AssertSuccessful().
 		AssertOutputContains("| basics | 2 | 0 | 0 | 2 | none |").
 		AssertOutputContains("| loops | 1 | 1 | 0 | 2 | none |")
-	if llm.asked != 3 {
-		t.Errorf("requests = %d, want 3", llm.asked)
-	}
+	llm.AssertPromptedCount(3)
 	client.AssertDatabaseCount("practice_problems", 5)
 	client.AssertDatabaseHas("practice_generations", map[string]any{"user_id": owner.ID, "concept": "loops", "status": "ready"})
 
@@ -84,13 +64,11 @@ func TestTheStockCommandFillsEachConceptAndResumes(t *testing.T) {
 	client.Command("practice:stock --per-concept 2 --concepts basics,loops --yes").AssertSuccessful().
 		AssertOutputContains("0 problems missing").
 		AssertOutputContains("| loops | 2 | 0 | 0 | 2 | none |")
-	if llm.asked != 3 {
-		t.Errorf("requests after the resume = %d, want 3", llm.asked)
-	}
+	llm.AssertPromptedCount(3)
 
 	// Without the provider, the run stops at the first offline rejection
 	// and practice still picks from the stock.
-	svc.Generator = &tutor.Fake{Err: fmt.Errorf("%w: dial tcp", tutor.ErrOffline)}
+	llm.For(tutor.AgentGenerator, aitest.Fail(tests.Offline()))
 	client.Command("practice:stock --per-concept 3 --concepts loops --yes").AssertSuccessful().
 		AssertOutputContains("| loops | 2 | 0 | 0 | 2 | none |").
 		AssertOutputContains("The generator is offline")
@@ -103,7 +81,7 @@ func TestTheStockCommandCanUseTheBatchVariant(t *testing.T) {
 	client := tests.New(t)
 	svc := services.From(client.Context())
 	client.Create(factories.User.State(factories.Admin))
-	svc.GeneratorLLM.Model = "acme/gen"
+	svc.Generator.Model = "acme/gen"
 	client.Command("practice:stock --per-concept 1 --concepts basics --batch").AssertSuccessful().
 		AssertOutputContains("The run sends 1 to 3 generator requests to acme/gen:batch.")
 	client.Command("practice:stock --per-concept 1 --concepts basics").AssertSuccessful().

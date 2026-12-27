@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
+	"go.laravel.com/ai"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
@@ -60,7 +62,7 @@ type TutorHistoryForm struct {
 
 func (f *TutorHistoryForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Role, rule.Required, rule.In(string(tutor.RoleUser), string(tutor.RoleAssistant))),
+		rule.Field(&f.Role, rule.Required, rule.In(string(ai.RoleUser), string(ai.RoleAssistant))),
 		rule.Field(&f.Content, rule.Required, rule.Max(8000)),
 	)
 }
@@ -73,6 +75,8 @@ const (
 	tutorCodeContext   = 6000
 	tutorOutputContext = 3000
 	tutorMaxHistory    = 10
+	// tutorTimeout stops a provider that does not answer.
+	tutorTimeout = 2 * time.Minute
 	// tutorFailedRuns is the number of failed runs of a lesson after which
 	// the tutor can give the full solution.
 	tutorFailedRuns = 3
@@ -148,75 +152,56 @@ func (h *TutorAnswerHandler) Store(r *web.Request) *web.Response {
 	}
 	system += learnerContext(form)
 
-	messages := make([]tutor.Message, 0, len(form.History)+1)
+	history := make([]ai.Message, 0, len(form.History))
 	for _, m := range form.History {
-		messages = append(messages, tutor.Message{Role: tutor.Role(m.Role), Content: m.Content})
-	}
-	messages = append(messages, tutor.Message{Role: tutor.RoleUser, Content: form.Question})
-
-	answers := services.From(r).Tutor.Stream(r, tutor.Request{
-		System:    system,
-		Messages:  messages,
-		MaxTokens: tutorMaxTokens,
-	})
-	return web.StreamEvents(func(send func(web.Event) error) error {
-		var answer strings.Builder
-		var usage *tutor.Usage
-		// Count the tokens also when the learner closes the stream early.
-		defer func() {
-			if usage == nil {
-				prompt := estimateTokens(system)
-				for _, m := range messages {
-					prompt += estimateTokens(m.Content)
-				}
-				usage = &tutor.Usage{PromptTokens: prompt, CompletionTokens: estimateTokens(answer.String())}
-			}
-			if err := models.AddTutorUsage(context.WithoutCancel(r), user.ID, usage.PromptTokens, usage.CompletionTokens); err != nil {
-				slog.ErrorContext(r, "tutor usage not saved", "error", err)
-			}
-		}()
-
-		for chunk, err := range answers {
-			if errors.Is(err, tutor.ErrOffline) {
-				slog.WarnContext(r, "tutor offline", "error", err)
-				usage = &tutor.Usage{}
-				return send(web.Event{Name: "offline", Data: "The tutor is offline."})
-			}
-			if errors.Is(err, tutor.ErrCutOff) {
-				slog.WarnContext(r, "tutor answer cut off", "chars", answer.Len())
-				if answer.Len() == 0 {
-					return send(web.Event{Name: "error", Data: "The tutor gave no answer. Ask a shorter question."})
-				}
-				return send(web.Event{Name: "error", Data: "The answer is cut off. Ask a shorter question."})
-			}
-			if err != nil {
-				slog.ErrorContext(r, "tutor answer failed", "error", err)
-				if answer.Len() == 0 {
-					usage = &tutor.Usage{}
-				}
-				return send(web.Event{Name: "error", Data: "The tutor is not available."})
-			}
-			if chunk.Text != "" {
-				answer.WriteString(chunk.Text)
-				if err := send(web.Event{Name: "delta", Data: chunk.Text}); err != nil {
-					return err
-				}
-			}
-			if chunk.Usage != nil {
-				usage = chunk.Usage
-				if err := send(web.Event{Name: "usage", Data: chunk.Usage}); err != nil {
-					return err
-				}
-			}
+		if ai.Role(m.Role) == ai.RoleAssistant {
+			history = append(history, ai.AssistantMessage(m.Content))
+		} else {
+			history = append(history, ai.UserMessage(m.Content))
 		}
-		return nil
-	})
-}
+	}
+	turn := services.From(r).Tutor.
+		Agent(tutor.AgentTutor, tutor.Call{MaxTokens: tutorMaxTokens}).
+		Instructions(system).
+		Prompt(form.Question).
+		Messages(history...)
 
-// estimateTokens guesses the tokens of a text when the provider sends no
-// usage. Four characters are about one token.
-func estimateTokens(text string) int64 {
-	return int64((len(text) + 3) / 4)
+	return web.StreamEvents(func(send func(web.Event) error) error {
+		ctx, cancel := context.WithTimeout(r, tutorTimeout)
+		defer cancel()
+		answer, usage, err := tutor.Ask(ctx, turn, func(ev ai.StreamEvent[string]) error {
+			if ev.Kind != ai.StreamEventTextDelta {
+				return nil
+			}
+			return send(web.Event{Name: "delta", Data: ev.Delta})
+		})
+		cutOff := errors.Is(err, tutor.ErrCutOff)
+		if err != nil && !cutOff && answer == "" {
+			usage = tutor.Usage{}
+		}
+		// Count the tokens also when the learner closes the stream early.
+		if err := models.AddTutorUsage(context.WithoutCancel(r), user.ID, usage.PromptTokens, usage.CompletionTokens); err != nil {
+			slog.ErrorContext(r, "tutor usage not saved", "error", err)
+		}
+
+		switch {
+		case r.Err() != nil:
+			return r.Err()
+		case errors.Is(err, tutor.ErrOffline):
+			slog.WarnContext(r, "tutor offline", "error", err)
+			return send(web.Event{Name: "offline", Data: "The tutor is offline."})
+		case cutOff:
+			slog.WarnContext(r, "tutor answer cut off", "chars", len(answer))
+			if answer == "" {
+				return send(web.Event{Name: "error", Data: "The tutor gave no answer. Ask a shorter question."})
+			}
+			return send(web.Event{Name: "error", Data: "The answer is cut off. Ask a shorter question."})
+		case err != nil:
+			slog.ErrorContext(r, "tutor answer failed", "error", err)
+			return send(web.Event{Name: "error", Data: "The tutor is not available."})
+		}
+		return send(web.Event{Name: "usage", Data: usage})
+	})
 }
 
 // learnerContext adds the selected text, the code and the test output to

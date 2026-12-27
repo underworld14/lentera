@@ -208,8 +208,10 @@ func TestTheGeneratePageIsOfflineWithoutAnLLM(t *testing.T) {
 	// With an LLM, the page can generate, and the problem page can grade an
 	// explanation.
 	svc := services.From(client.Context())
-	svc.Generator = &tutor.Fake{}
-	svc.Tutor = &tutor.Fake{}
+	up := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(up.Close)
+	svc.Generator = tutor.Config{BaseURL: up.URL, APIKey: "test", Model: "m"}
+	svc.Tutor = svc.Generator
 	as.Get("/practice/generate").AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("features.generate", true).Equals("generator", "ready").Etc()
 	})
@@ -221,7 +223,7 @@ func TestTheGeneratePageIsOfflineWithoutAnLLM(t *testing.T) {
 	// reached, so the page is offline too.
 	down := httptest.NewServer(http.NotFoundHandler())
 	down.Close()
-	svc.Generator = tutor.NewClient(tutor.Config{BaseURL: down.URL, APIKey: "test", Model: "m"})
+	svc.Generator = tutor.Config{BaseURL: down.URL, APIKey: "test", Model: "m"}
 	as.Get("/practice/generate").AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("features.generate", false).Equals("generator", "unreachable").Etc()
 	})

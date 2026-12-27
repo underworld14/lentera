@@ -1,17 +1,20 @@
 package practice_test
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"math"
 	"strings"
 	"testing"
 	"time"
 
+	"go.laravel.com/ai"
+	"go.laravel.com/aitest"
+
 	"app/models"
 	"app/practice"
 	"app/runner"
+	"app/services"
+	"app/tests"
 	"app/tutor"
 )
 
@@ -27,10 +30,13 @@ func TestTheMedianLatencyOfATrial(t *testing.T) {
 }
 
 func TestATrialUsesThePriceTableWhenTheProviderSendsNoCost(t *testing.T) {
-	ctx := context.Background()
+	client := tests.New(t)
+	ctx := client.Context()
 	mixes := []models.GenerationMix{{Concept: "basics"}, {Concept: "loops"}}
-	llm := &tutor.Fake{Chunks: []string{"not json"}, Usage: tutor.Usage{PromptTokens: 1000, CompletionTokens: 500}}
-	c := practice.Candidate{Name: "cheap", Model: "acme/cheap", LLM: llm, Price: &practice.Price{Prompt: 1, Completion: 2}}
+	llm := tests.FakeAI(client).RespondFunc(func(aitest.RecordedRequest) (aitest.Reply, error) {
+		return aitest.Text("not json").WithUsage(ai.Usage{InputTokens: 1000, OutputTokens: 500}), nil
+	})
+	c := practice.Candidate{Name: "cheap", Model: "acme/cheap", LLM: services.From(ctx).Generator, Price: &practice.Price{Prompt: 1, Completion: 2}}
 
 	trial, err := practice.TryCandidate(ctx, c, &runner.Fake{}, mixes, "go")
 	if err != nil {
@@ -44,7 +50,7 @@ func TestATrialUsesThePriceTableWhenTheProviderSendsNoCost(t *testing.T) {
 		t.Error("a cost per verified problem without a verified problem")
 	}
 	for i, req := range llm.Requests() {
-		if !req.JSON || !req.Cost || !strings.Contains(req.Messages[0].Content, "Concept: "+mixes[i].Concept) {
+		if req.Request.ProviderOptions["response_format"] == nil || req.Request.ProviderOptions["usage"] == nil || !strings.Contains(req.LastUserText(), "Concept: "+mixes[i].Concept) {
 			t.Errorf("request %d = %+v", i, req)
 		}
 	}
@@ -54,11 +60,12 @@ func TestATrialUsesThePriceTableWhenTheProviderSendsNoCost(t *testing.T) {
 		t.Errorf("source without a price = %s", trial.CostSource())
 	}
 
-	c.LLM = &tutor.Fake{Err: errors.New("no such model")}
+	failure := aitest.Fail(errors.New("no such model"))
+	llm.For(tutor.AgentGenerator, failure, failure)
 	if trial, err := practice.TryCandidate(ctx, c, &runner.Fake{}, mixes, "go"); err != nil || trial.Rejects[practice.RejectLLMError] != 2 {
 		t.Errorf("provider error: trial = %+v, err = %v", trial, err)
 	}
-	c.LLM = &tutor.Fake{Err: fmt.Errorf("%w: dial tcp", tutor.ErrOffline)}
+	llm.For(tutor.AgentGenerator, aitest.Fail(tests.Offline()))
 	if _, err := practice.TryCandidate(ctx, c, &runner.Fake{}, mixes, "go"); err == nil || !strings.Contains(err.Error(), "cheap (acme/cheap)") {
 		t.Errorf("offline error = %v", err)
 	}

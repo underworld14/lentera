@@ -64,7 +64,7 @@ func TestTheBakeOffComparesTheModelsOnTheSameProblems(t *testing.T) {
 		"weak":         ageDraft("Club entry", "isAdult", adultRef, 6, 31, 41, 1, 50),
 		"acme/broken":  "Sorry, here is a problem about ages.",
 	}, map[string]float64{"acme/good-v1": 0.002, "weak": 0.001})
-	svc.GeneratorLLM = tutor.Config{BaseURL: srv.URL, APIKey: "test"}
+	svc.Generator = tutor.Config{BaseURL: srv.URL, APIKey: "test"}
 	svc.BakeOffModels = "good=acme/old,broken=acme/broken"
 	out := filepath.Join(t.TempDir(), "bakeoff.md")
 	args := "practice:bakeoff --models good,weak,broken --count 2 --concepts basics --map good=acme/good-v1 --prices broken=1/2 --out " + out

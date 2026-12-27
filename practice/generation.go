@@ -24,7 +24,7 @@ const GeneratorMaxTokens = 6000
 // duplicates and overlapping problems, checks the reference and the mutants
 // in the sandbox and saves the problem. A rejected generation keeps its
 // reject code and reason. Other errors return, so the job can try again.
-func Produce(ctx context.Context, llm tutor.Tutor, sb runner.Sandbox, id int64) (models.PracticeGeneration, error) {
+func Produce(ctx context.Context, llm tutor.Config, sb runner.Sandbox, id int64) (models.PracticeGeneration, error) {
 	gen, err := model.Find[models.PracticeGeneration](ctx, id)
 	if err != nil || gen.Final() {
 		return gen, err
@@ -115,16 +115,15 @@ func checkBudget(ctx context.Context, userID int64) error {
 // cost asks OpenRouter for the cost of the answer. An offline provider and a
 // reply that is not a problem give a *Rejection. Other LLM errors return as
 // they are.
-func AskGenerator(ctx context.Context, llm tutor.Tutor, mix models.GenerationMix, language string, cost bool) (Generated, tutor.Usage, error) {
-	reply, usage, err := tutor.Complete(ctx, llm, tutor.Request{
-		System:    GeneratorSystem,
-		Messages:  []tutor.Message{{Role: tutor.RoleUser, Content: GeneratorPrompt(mix, language)}},
+func AskGenerator(ctx context.Context, llm tutor.Config, mix models.GenerationMix, language string, cost bool) (Generated, tutor.Usage, error) {
+	agent := llm.Agent(tutor.AgentGenerator, tutor.Call{
 		MaxTokens: GeneratorMaxTokens,
 		// A problem with its tests and solution is the hardest task here.
 		Effort: "medium",
 		JSON:   true,
 		Cost:   cost,
-	})
+	}).Instructions(GeneratorSystem)
+	reply, usage, err := tutor.Ask(ctx, agent.Prompt(GeneratorPrompt(mix, language)), nil)
 	switch {
 	case errors.Is(err, tutor.ErrOffline), errors.Is(err, tutor.ErrNotConfigured):
 		return Generated{}, usage, reject(RejectOffline, "the problem generator is offline")

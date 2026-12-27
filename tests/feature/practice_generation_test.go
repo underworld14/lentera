@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/ai"
+	"go.laravel.com/aitest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -143,9 +145,9 @@ type generationState struct {
 
 // generate asks for one problem with the reply of the fake LLM and gives
 // the generation after the job.
-func generate(t *testing.T, client *laraveltest.Client, as *laraveltest.Client, llm *tutor.Fake) generationState {
+func generate(t *testing.T, client *laraveltest.Client, as *laraveltest.Client, llm *aitest.Fake, reply aitest.Reply) generationState {
 	t.Helper()
-	services.From(client.Context()).Generator = llm
+	llm.For(tutor.AgentGenerator, reply)
 	started := as.PostJSON("/practice/generations", map[string]string{"concept": "basics", "language": "go"}).
 		AssertAccepted().
 		AssertJSONPath("status", "generating").
@@ -159,8 +161,8 @@ func generate(t *testing.T, client *laraveltest.Client, as *laraveltest.Client, 
 	return as.GetJSON(started.URL).AssertOK().JSON[generationState]()
 }
 
-func reply(text string) *tutor.Fake {
-	return &tutor.Fake{Chunks: []string{text}, Usage: tutor.Usage{PromptTokens: 300, CompletionTokens: 200}}
+func reply(text string) aitest.Reply {
+	return aitest.Text(text).WithUsage(ai.Usage{InputTokens: 300, OutputTokens: 200})
 }
 
 func TestGeneratedProblemsAreVerifiedOrRejectedWithACountedReason(t *testing.T) {
@@ -170,8 +172,8 @@ func TestGeneratedProblemsAreVerifiedOrRejectedWithACountedReason(t *testing.T) 
 	user := client.Create(factories.User)
 	as := client.ActingAs(&user)
 
-	good := reply(ageDraft("Club entry", "isAdult", adultRef, 5, 17, 18, 30, 0))
-	ready := generate(t, client, as, good)
+	llm := tests.FakeAI(client)
+	ready := generate(t, client, as, llm, reply(ageDraft("Club entry", "isAdult", adultRef, 5, 17, 18, 30, 0)))
 	if ready.Status != "ready" || ready.ProblemID == nil || ready.Reason != nil || ready.Concept != "basics" {
 		t.Fatalf("ready = %+v", ready)
 	}
@@ -180,8 +182,9 @@ func TestGeneratedProblemsAreVerifiedOrRejectedWithACountedReason(t *testing.T) 
 	if len(statuses) != 6 || statuses[0] != "verifying" {
 		t.Errorf("statuses = %v", statuses)
 	}
-	req := good.Requests()[0]
-	if !req.JSON || !strings.Contains(req.Messages[0].Content, "Concept: basics") || !strings.Contains(req.Messages[0].Content, "Story theme: ") {
+	req := llm.Requests()[0]
+	if req.Agent != tutor.AgentGenerator || req.Request.ProviderOptions["response_format"] == nil ||
+		!strings.Contains(req.LastUserText(), "Concept: basics") || !strings.Contains(req.LastUserText(), "Story theme: ") {
 		t.Errorf("request = %+v", req)
 	}
 	if used, _ := models.TutorTokensThisMonth(client.Context(), user.ID); used != 500 {
@@ -203,16 +206,24 @@ func TestGeneratedProblemsAreVerifiedOrRejectedWithACountedReason(t *testing.T) 
 		AssertDontSee("age >= 17 + 1").
 		AssertDontSee(`age \u003e= 17 + 1`)
 
-	rejected := map[string]*tutor.Fake{
+	rejected := map[string]aitest.Reply{
 		"reference_fails": reply(ageDraft("Club entry 2", "isAdult", strings.Replace(adultRef, ">=", ">", 1), 6, 17, 18, 31, 1)),
 		"weak_tests":      reply(ageDraft("Club entry 3", "isAdult", adultRef, 6, 31, 41, 1, 50)),
 		"duplicate":       reply(ageDraft("Voting age", "canVote", adultRef, 0, 30, 18, 17, 5)),
 		"overlap":         reply(ageDraft("Club entry 4", "isAdult", adultRef, 5, 17, 18, 60, 70)),
 		"bad_json":        reply("Sorry, here is a problem about ages."),
-		"offline":         {Err: fmt.Errorf("%w: dial tcp", tutor.ErrOffline)},
+		"offline":         aitest.Fail(tests.Offline()),
 	}
-	for code, llm := range rejected {
-		got := generate(t, client, as, llm)
+	for code, r := range rejected {
+		asked := len(llm.Requests())
+		if code == "bad_json" {
+			llm.For(tutor.AgentGenerator, r)
+		}
+		got := generate(t, client, as, llm, r)
+		// A reply that is not JSON gets one more request.
+		if n := len(llm.Requests()) - asked; (n == 2) != (code == "bad_json") {
+			t.Errorf("%s: requests = %d", code, n)
+		}
 		if got.Status != "rejected" || got.ProblemID != nil || got.Reason == nil || *got.Reason == "" {
 			t.Errorf("%s: %+v", code, got)
 		}
@@ -220,13 +231,9 @@ func TestGeneratedProblemsAreVerifiedOrRejectedWithACountedReason(t *testing.T) 
 	}
 	// The empty starter does not count as a killed mutant: this reference
 	// has two mutants only, and good tests kill both.
-	fewMutants := generate(t, client, as, reply(ageDraft("Club entry 5", "isAdult", strings.Replace(adultRef, "17 + 1", "18", 1), 4, 16, 18, 33, 2)))
+	fewMutants := generate(t, client, as, llm, reply(ageDraft("Club entry 5", "isAdult", strings.Replace(adultRef, "17 + 1", "18", 1), 4, 16, 18, 33, 2)))
 	if fewMutants.Status != "rejected" || fewMutants.Reason == nil || !strings.Contains(*fewMutants.Reason, "only 2 of 2 mutants") {
 		t.Errorf("few mutants = %+v", fewMutants)
-	}
-	// A reply that is not JSON gets one more request.
-	if got := len(rejected["bad_json"].Requests()); got != 2 {
-		t.Errorf("requests after bad JSON = %d, want 2", got)
 	}
 	as.GetJSON("/practice/generations/rejects").AssertOK().
 		AssertJSONPath("total", float64(7)).
@@ -248,8 +255,7 @@ func TestGeneratedProblemsAreVerifiedOrRejectedWithACountedReason(t *testing.T) 
 func TestAGeneratorErrorRetriesAndThenRejectsTheGeneration(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	llm := &tutor.Fake{Err: errors.New("provider error 500")}
-	services.From(ctx).Generator = llm
+	llm := tests.FakeAI(client).For(tutor.AgentGenerator, aitest.Fail(errors.New("provider error 500")))
 	user := client.Create(factories.User)
 	g := models.PracticeGeneration{UserID: user.ID, Concept: "basics", Language: "go", Status: models.GenerationGenerating}
 	if err := model.Create(ctx, &g); err != nil {
@@ -289,7 +295,8 @@ func TestGenerationsAreValidatedAndRateLimited(t *testing.T) {
 	client := tests.New(t)
 	svc := services.From(client.Context())
 	svc.GenerationsPerHour = 1
-	svc.Generator = reply("not json")
+	bad := reply("not json")
+	tests.FakeAI(client).For(tutor.AgentGenerator, bad, bad)
 	user := client.Create(factories.User)
 	as := client.ActingAs(&user)
 
@@ -307,8 +314,7 @@ func TestNoGenerationStartsAfterTheMonthlyTokenBudgetIsUsedUp(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	svc := services.From(ctx)
-	llm := reply(ageDraft("Club entry", "isAdult", adultRef, 5, 17, 18, 30, 0))
-	svc.Generator = llm
+	llm := tests.FakeAI(client)
 	svc.Sandbox = ageSandbox(client, nil)
 	user := client.Create(factories.User)
 	as := client.ActingAs(&user)
@@ -333,9 +339,7 @@ func TestNoGenerationStartsAfterTheMonthlyTokenBudgetIsUsedUp(t *testing.T) {
 
 	client.Command("practice:stock --per-concept 2 --concepts basics --yes --user " + user.Email).AssertSuccessful().
 		AssertOutputContains("budget is used up")
-	if len(llm.Requests()) != 0 {
-		t.Errorf("requests = %d, want none", len(llm.Requests()))
-	}
+	llm.AssertPromptedCount(0)
 	// The stock run stops at the first budget rejection.
 	client.AssertDatabaseCount("practice_generations", 2)
 }
@@ -383,7 +387,7 @@ func TestReviewAICodeFailsOnlyTheTargetTestAndTheFixPasses(t *testing.T) {
 	services.From(client.Context()).Sandbox = ageSandbox(client, nil)
 	user := client.Create(factories.User)
 	as := client.ActingAs(&user)
-	ready := generate(t, client, as, reply(ageDraft("Club entry", "isAdult", adultRef, 5, 17, 18, 30, 0)))
+	ready := generate(t, client, as, tests.FakeAI(client), reply(ageDraft("Club entry", "isAdult", adultRef, 5, 17, 18, 30, 0)))
 
 	url := fmt.Sprintf("/practice/problems/%d", *ready.ProblemID)
 	stored, err := model.Find[models.PracticeProblem](client.Context(), *ready.ProblemID)
@@ -455,13 +459,13 @@ func TestTheTutorGradesTheExplanationOfAPassedRun(t *testing.T) {
 	url := fmt.Sprintf("/practice/problems/%d/explanations", p.ID)
 	text := "I loop over the list once and keep the best value, so the cost is linear."
 
-	grader := &tutor.Fake{Chunks: []string{`{"grade": 2, "feedback": "Correct. Say what happens with an empty list."}`}, Usage: tutor.Usage{PromptTokens: 90, CompletionTokens: 20}}
-	svc.Tutor = grader
+	grader := tests.FakeAI(client).For(tutor.AgentGrader,
+		aitest.Text(`{"grade": 2, "feedback": "Correct. Say what happens with an empty list."}`).WithUsage(ai.Usage{InputTokens: 90, OutputTokens: 20}))
 	as.PostJSON(url, map[string]any{"text": text, "runId": runs[0]}).AssertOK().
 		AssertJSONPath("grade", float64(2)).
 		AssertJSONPath("maxGrade", float64(3)).
 		AssertJSONPath("feedback", "Correct. Say what happens with an empty list.")
-	if req := grader.Requests()[0]; !req.JSON || !strings.Contains(req.Messages[0].Content, "solved") || !strings.Contains(req.Messages[0].Content, text) {
+	if req := grader.Requests()[0]; req.Request.ProviderOptions["response_format"] == nil || !strings.Contains(req.LastUserText(), "solved") || !strings.Contains(req.LastUserText(), text) {
 		t.Errorf("request = %+v", req)
 	}
 	client.AssertDatabaseHas("practice_explanations", map[string]any{"user_id": user.ID, "problem_id": p.ID, "run_id": runs[0], "grade": 2})
@@ -475,7 +479,7 @@ func TestTheTutorGradesTheExplanationOfAPassedRun(t *testing.T) {
 	other := client.Create(factories.User)
 	client.ActingAs(&other).PostJSON(url, map[string]any{"text": text, "runId": runs[0]}).AssertInvalid("runId")
 
-	svc.Tutor = &tutor.Fake{Err: fmt.Errorf("%w: dial tcp", tutor.ErrOffline)}
+	grader.For(tutor.AgentGrader, aitest.Fail(tests.Offline()))
 	as.PostJSON(url, map[string]any{"text": text, "runId": runs[0]}).AssertStatus(503).
 		AssertJSONPath("offline", true).AssertDontSee("dial tcp")
 	// An offline provider got no request, so no tokens are counted.
@@ -483,7 +487,7 @@ func TestTheTutorGradesTheExplanationOfAPassedRun(t *testing.T) {
 		t.Errorf("tokens after offline = %d, want 110", used)
 	}
 	// A reasoning model can use all tokens on reasoning: no grade, but the tokens count.
-	svc.Tutor = &tutor.Fake{Usage: tutor.Usage{PromptTokens: 90, CompletionTokens: 600}, Err: tutor.ErrCutOff}
+	grader.For(tutor.AgentGrader, aitest.Text("").WithUsage(ai.Usage{InputTokens: 90, OutputTokens: 600}).WithFinishReason(ai.FinishLength))
 	as.PostJSON(url, map[string]any{"text": text, "runId": runs[0]}).AssertStatus(502).
 		AssertJSONPath("message", "The tutor gave no grade. Try again.")
 	if used, _ := models.TutorTokensThisMonth(client.Context(), user.ID); used != 800 {
@@ -491,7 +495,6 @@ func TestTheTutorGradesTheExplanationOfAPassedRun(t *testing.T) {
 	}
 
 	svc.TutorLimits = services.TutorLimits{PerMinute: 100, PerDay: 100, MonthlyTokens: 100}
-	svc.Tutor = grader
 	as.PostJSON(url, map[string]any{"text": text, "runId": runs[0]}).AssertInvalid("text").AssertSee("budget for this month")
 	client.AssertDatabaseCount("practice_explanations", 1)
 }

@@ -13,7 +13,6 @@ import (
 	"app/runner"
 	"app/services"
 	"app/tests"
-	"app/tutor"
 
 	"lentera/checkspec"
 )
@@ -149,7 +148,7 @@ func TestAStudentCannotReadTheGenerationsOfAnotherStudent(t *testing.T) {
 func TestTheTutorBudgetIsCountedPerStudent(t *testing.T) {
 	client := tests.New(t)
 	svc := services.From(client.Context())
-	svc.Tutor = &tutor.Fake{Chunks: []string{"ok"}}
+	tests.FakeAI(client)
 	svc.TutorLimits = services.TutorLimits{PerMinute: 100, PerDay: 100, MonthlyTokens: 100}
 	a := client.Create(factories.User)
 	b := client.Create(factories.User)
@@ -170,7 +169,7 @@ func TestAStudentCannotUseTheRunOfAnotherStudent(t *testing.T) {
 	client := tests.New(t)
 	svc := services.From(client.Context())
 	svc.Sandbox = &runner.Fake{Func: passWhenSolved}
-	svc.Tutor = &tutor.Fake{Chunks: []string{`{"grade": 3, "feedback": "Good."}`}}
+	fake := tests.FakeAI(client)
 	a := client.Create(factories.User)
 	b := client.Create(factories.User)
 	p := practiceProblem(t, client, "target", 850, "basics")
@@ -190,4 +189,5 @@ func TestAStudentCannotUseTheRunOfAnotherStudent(t *testing.T) {
 	asB.PostJSON(url, map[string]any{"text": text, "runId": run.ID + 1000}).
 		AssertInvalidMessage("runId", "Explain a run of this problem that passed.")
 	client.AssertDatabaseEmpty("practice_explanations")
+	fake.AssertPromptedCount(0)
 }

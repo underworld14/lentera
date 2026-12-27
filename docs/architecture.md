@@ -13,7 +13,7 @@ The full blueprint with diagrams is https://claude.ai/artifact/NdrR1XWSKdX9Aon9t
 | Runner worker | The same binary with `queue:work --sleep 1`, concurrency 1. The worker checks for a new job every second (the default of 3 s added up to 3 s to every run). Each job runs in the sandbox with `docker exec`. All students share this one queue: measure the wait with `sandbox:load` (see Users and roles). |
 | Code sandbox | One always-on container for all languages. No network. A fresh folder and a kill timeout for each run. The HTTP clients lessons (`run.network`) use a second sandbox whose only way out is an allowlist proxy (LEN-071). |
 | Practice engine | Picks the next problem from the Elo rating of each concept. FSRS schedules reviews. |
-| AI tutor | OpenAI-compatible client (OpenRouter). Hints, explanations and problem drafts. No tool calling. |
+| AI tutor | Agents of Laravel AI (`go.laravel.com/ai`) on an OpenAI-compatible provider (OpenRouter). Hints, explanations and problem drafts. No tool calling. |
 | Learner CLI | Runs the checks of a project lesson on the laptop and posts the result with a token. |
 
 ## Stack
@@ -32,16 +32,15 @@ The full blueprint with diagrams is https://claude.ai/artifact/NdrR1XWSKdX9Aon9t
 
 | Backend and CLI | Version | Job |
 |---|---|---|
-| `go.laravel.com` | v0.7.0 | Routes, ORM, queue, auth, SSE, rate limits. Pre-1.0: upgrade only with tests. |
+| `go.laravel.com` | v0.7.0 | Routes, ORM, queue, auth, SSE, rate limits, AI agents. Pre-1.0: upgrade only with tests. |
 | `modernc.org/sqlite` | v1.62 | Pure-Go SQLite, no CGO |
 | `github.com/yuin/goldmark` | v1.8.7 | Lesson Markdown to HTML on the server |
 | `github.com/alecthomas/chroma/v2` | v2.27 | Code highlighting |
-| `github.com/openai/openai-go/v4` | v4.4 | Streaming and JSON schema output |
 | `github.com/open-spaced-repetition/go-fsrs/v4` | v4.0 | Review schedule |
 | `os/exec` + `docker` CLI | stdlib | `docker exec` into the sandbox |
 | `github.com/spf13/cobra` | v1.10 | Learner CLI commands |
 
-Do not add: a client router, a Docker SDK, or an agent framework. Ask the owner first if a ticket seems to need one.
+Do not add: a client router, a Docker SDK, or another LLM client or agent framework. Ask the owner first if a ticket seems to need one.
 
 ## Code layout
 
@@ -51,7 +50,7 @@ The repo root is the Laravel for Go app (see `AGENTS.md` for the framework folde
 content/       lms-data loader (CONTENT_DIR)            LEN-010
 render/        goldmark + chroma                        LEN-011
 runner/        sandbox container and docker exec        LEN-021, LEN-022
-tutor/         openai-go client and guards              LEN-030, LEN-032
+tutor/         LLM_* settings as Laravel AI agents      LEN-030, LEN-122
 practice/      Elo, FSRS, problem bank, generator       LEN-053 to LEN-059
 checkspec/     shared check types (own Go module)       LEN-040
 cli/           learner CLI (own Go module)              LEN-042

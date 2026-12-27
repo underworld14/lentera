@@ -52,6 +52,7 @@ render/        goldmark + chroma                        LEN-011
 runner/        sandbox container and docker exec        LEN-021, LEN-022
 tutor/         LLM_* settings as Laravel AI agents      LEN-030, LEN-122
 practice/      Elo, FSRS, problem bank, generator       LEN-053 to LEN-059
+gocomplete/    names for the Go editor, from go/types   LEN-131
 checkspec/     shared check types (own Go module)       LEN-040
 cli/           learner CLI (own Go module)              LEN-042
 runner-image/  Dockerfile for the sandbox               LEN-020
@@ -70,6 +71,16 @@ tests/fixtures/content/   sample course for tests
 5. The stream sends `passed` or `failed`.
 
 Sandbox limits: `--network none` (the network sandbox: an internal network and the allowlist proxy), `--memory 1024m`, `--pids-limit 256`, `--read-only` with tmpfs. Each run: non-root user, `timeout -s KILL 10s`, `prlimit`, 64 KB output cap (head and tail), setup output only on a setup error, kill the process group, delete the folder. Job options: 2 tries, 90 s timeout.
+
+## Go autocomplete
+
+1. The editor sends `POST /code-names` with the open file, the other Go files and the cursor.
+2. `gocomplete` type-checks the files in the web server and returns the names at the cursor. The code can have errors. It does not run the code.
+3. For a package that the file does not import, the answer has the import. The editor adds it with the name.
+
+`gocomplete/types.zip` holds the exported API of the standard library, Laravel for Go and Eino (about 4 MB, in the binary). After a new Go version or module version in `runner-image/`, run `go generate ./gocomplete`.
+
+The colors of the code are the same in the editor and in the lesson text: `code-colors.ts` colors the lesson blocks again with the editor's languages. A language that the editor does not know keeps the server colors.
 
 ## Users and roles
 
@@ -103,6 +114,7 @@ Sandbox limits: `--network none` (the network sandbox: an internal network and t
 |---|---|
 | Infinite loop | Kill at the timeout. Show "Time limit". The Stop button marks the run as stopped. The worker cancels it in 250 ms or less and keeps no result. |
 | Fork bomb or memory blow-up | `--pids-limit` and `--memory`. Exit 137 shows "Memory limit". `lentera-run` also gives 137 when a failed run raised the `oom_kill` count of the container (a child such as the `go test` binary). Node stops at its own V8 heap limit; its "JavaScript heap out of memory" message also shows "Memory limit". |
+| Go code that makes the type check of the autocomplete explode | One check at a time. `MemoryMax` in `lentera.service` ends the web server and systemd starts it again. The editor falls back to the names in the file. |
 | Huge output | Keep the first 32 KB and the last 32 KB, with a cut mark between them. The error at the end stays. |
 | Sandbox container dies | The worker restarts it and retries the job one time. Restart it daily. |
 | Web and worker write SQLite at once | WAL and `busy_timeout` in the connection `Init` list. |

@@ -67,7 +67,8 @@ go test ./runner-image/proxy
   build cache. A lesson setup copies `/opt/lentera/gomod/go.mod` and `go.sum`,
   so a run resolves the modules with no network. To add a package, import it
   in `warm.go`; to add a module, add it to `go.mod`, then run
-  `GOWORK=off go mod tidy` in `gomod/`.
+  `GOWORK=off go mod tidy` in `gomod/`. After a new module or Go version, run
+  `go generate ./gocomplete` in the repo root: the autocomplete reads its types.
 - The build cache (`/opt/gocache`, about 560 MB) does not fit in the 192 MB
   tmpfs. `sandbox-init` makes `/tmp/gocache` a tree of links to its files.
   Runs read the links and add their own files, which the runner deletes after

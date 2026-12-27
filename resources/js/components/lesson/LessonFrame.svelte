@@ -8,6 +8,7 @@
     import TutorPanel from '@/components/tutor/TutorPanel.svelte';
     import { Button, buttonVariants } from '@/components/ui/button';
     import AppLayout from '@/layouts/AppLayout.svelte';
+    import { codeColors } from '@/lib/code-colors';
     import { cn } from '@/lib/utils';
     import { taskLists } from '@/lib/task-lists';
     import type { CourseChapter, LessonLink, LessonVideo } from '@/types/course';
@@ -313,6 +314,7 @@
                     class="lesson-prose"
                     data-testid="lesson-text"
                     {@attach taskLists(`${course.slug}/${lesson.id}`)}
+                    {@attach codeColors(lesson.html)}
                 >
                     {@html lesson.html}
                 </article>

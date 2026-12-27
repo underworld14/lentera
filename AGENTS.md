@@ -52,6 +52,7 @@ Read `docs/architecture.md` for the parts, flows and edge cases, `docs/content-s
 - `jobs/` — Queued jobs.
 - `events/` & `listeners/` — Application events and listeners.
 - `database/` — Migrations, seeders, and factories.
+- `gocomplete/` — Names for the Go editor. `go generate ./gocomplete` makes its type data again after a new Go or module version in `runner-image/`.
 - `resources/js/pages/` — Inertia Svelte page components (`.svelte`).
 - `resources/js/components/ui/` — shadcn-svelte components.
 - `usecases/` and `repositories/sql/` — Business logic and SQL queries used by the handlers.

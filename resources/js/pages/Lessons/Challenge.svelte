@@ -26,6 +26,7 @@
     import TutorPanel, { type TutorChip } from '@/components/tutor/TutorPanel.svelte';
     import { Button, buttonVariants } from '@/components/ui/button';
     import AppLayout from '@/layouts/AppLayout.svelte';
+    import { codeColors } from '@/lib/code-colors';
     import { completion as codeCompletion } from '@/lib/editor/completions';
     import { canFormat, formatCode } from '@/lib/editor/format';
     import { checkShortcut, runKeys, runShortcut } from '@/lib/editor/run-keys';
@@ -250,6 +251,13 @@
         }
     }
 
+    // otherGoFiles are the files that the autocomplete of one file also reads.
+    function otherGoFiles(name: string) {
+        return allFiles
+            .filter((f) => f.name !== name && f.name.endsWith('.go') && !f.name.endsWith('_test.go'))
+            .map((f) => ({ name: f.name, content: code[f.name] ?? f.content }));
+    }
+
     function reset() {
         for (const file of props.challenge.starter) editors[file.name]?.replace(file.content);
         localStorage.removeItem(draftKey);
@@ -447,6 +455,7 @@
             <article
                 class="lesson-prose lesson-prose-compact"
                 {@attach taskLists(`${props.course.slug}/${props.lesson.id}`)}
+                {@attach codeColors(props.lesson.html)}
             >
                 {@html props.lesson.html}
             </article>
@@ -534,7 +543,9 @@
                         language={file.language}
                         label={`Code of ${file.name}`}
                         readonly={file.readonly}
-                        extensions={file.readonly ? [sendKeys] : [formatKeys, sendKeys, codeCompletion(file.language)]}
+                        extensions={file.readonly
+                            ? [sendKeys]
+                            : [formatKeys, sendKeys, codeCompletion(file.language, () => otherGoFiles(file.name))]}
                         onchange={(value) => edit(file.name, value)}
                     />
                 {/each}

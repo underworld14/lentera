@@ -1,4 +1,7 @@
+import { completeFromList, ifNotIn } from '@codemirror/autocomplete';
+import { LanguageSupport } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
+import { styleTags, tags } from '@lezer/highlight';
 
 // languageExtension loads the CodeMirror language of a course language. The
 // page loads only the language that it needs. Languages that CodeMirror does
@@ -6,7 +9,7 @@ import type { Extension } from '@codemirror/state';
 export async function languageExtension(language: string): Promise<Extension> {
     switch (normalize(language)) {
         case 'go':
-            return (await import('@codemirror/lang-go')).go();
+            return go(await import('@codemirror/lang-go'));
         case 'python':
             return (await import('@codemirror/lang-python')).python();
         case 'javascript':
@@ -20,6 +23,19 @@ export async function languageExtension(language: string): Promise<Extension> {
         default:
             return [];
     }
+}
+
+// go is the go() of the package without its keywords and its names of the
+// file. completion() gives these, and the names have their types.
+function go({ goLanguage, snippets }: typeof import('@codemirror/lang-go')): Extension {
+    const quiet = ['String', 'LineComment', 'BlockComment', 'DefName', 'LabelName', 'FieldName', '.'];
+    // The package gives a color to sum() but not to fmt.Println().
+    const calls = styleTags({
+        'CallExpr/SelectorExpr/FieldName MethodDecl/FieldName': tags.function(tags.propertyName),
+    });
+    return new LanguageSupport(goLanguage.configure({ props: [calls] }), [
+        goLanguage.data.of({ autocomplete: ifNotIn(quiet, completeFromList(snippets)) }),
+    ]);
 }
 
 // normalize maps file and course language names to one name.

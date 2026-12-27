@@ -141,6 +141,12 @@
         }
     }
 
+    function otherGoFiles(name: string) {
+        return allFiles
+            .filter((f) => f.name !== name && f.name.endsWith('.go') && !f.name.endsWith('_test.go'))
+            .map((f) => ({ name: f.name, content: code[f.name] ?? f.content }));
+    }
+
     function reset() {
         for (const file of files) editors[file.name]?.replace(file.content);
         localStorage.removeItem(draftKey);
@@ -293,7 +299,12 @@
                     readonly={file.readonly}
                     extensions={file.readonly
                         ? [sendKeys]
-                        : [formatKeys, sendKeys, codeCompletion(file.language), ...editorExtensions]}
+                        : [
+                              formatKeys,
+                              sendKeys,
+                              codeCompletion(file.language, () => otherGoFiles(file.name)),
+                              ...editorExtensions,
+                          ]}
                     onchange={(value) => edit(file.name, value)}
                 />
             {/each}

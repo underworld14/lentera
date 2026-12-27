@@ -2,18 +2,18 @@ import { HighlightStyle } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 
-// The colors come from CSS variables, so light and dark mode change
-// without a new editor.
+// The colors of the classes are in app.css. The code blocks of a lesson use
+// the same classes (codeColors).
 export const highlight = HighlightStyle.define([
-    { tag: [tags.keyword, tags.controlKeyword, tags.moduleKeyword, tags.operatorKeyword], color: 'var(--syn-k)' },
-    { tag: [tags.string, tags.special(tags.string), tags.regexp], color: 'var(--syn-s)' },
-    { tag: [tags.typeName, tags.className, tags.namespace, tags.standard(tags.typeName)], color: 'var(--syn-t)' },
+    { tag: [tags.keyword, tags.controlKeyword, tags.moduleKeyword, tags.operatorKeyword], class: 'syn-k' },
+    { tag: [tags.string, tags.special(tags.string), tags.regexp], class: 'syn-s' },
+    { tag: [tags.typeName, tags.className, tags.namespace, tags.standard(tags.typeName)], class: 'syn-t' },
     {
         tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.macroName],
-        color: 'var(--syn-f)',
+        class: 'syn-f',
     },
-    { tag: [tags.comment, tags.lineComment, tags.blockComment], color: 'var(--syn-c)', fontStyle: 'italic' },
-    { tag: [tags.number, tags.bool, tags.null, tags.atom], color: 'var(--syn-n)' },
+    { tag: [tags.comment, tags.lineComment, tags.blockComment], class: 'syn-c' },
+    { tag: [tags.number, tags.bool, tags.null, tags.atom], class: 'syn-n' },
 ]);
 
 export const theme = EditorView.theme({
@@ -43,6 +43,8 @@ export const theme = EditorView.theme({
         fontSize: '13px',
         padding: '4px',
         minWidth: '260px',
+        maxWidth: 'min(560px, 95vw)',
+        maxHeight: '248px',
     },
     '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
         display: 'flex',
@@ -61,6 +63,9 @@ export const theme = EditorView.theme({
         fontSize: '12px',
         marginLeft: 'auto',
         paddingLeft: '16px',
+        minWidth: '0',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
     },
     // A small badge with one letter for the kind, as in the design.
     '.cm-completionIcon': {
@@ -80,6 +85,8 @@ export const theme = EditorView.theme({
     '.cm-completionIcon:after, .cm-completionIcon-text:after': { content: "'w'", fontSize: '11px' },
     '.cm-completionIcon-variable:after, .cm-completionIcon-property:after': { content: "'v'" },
     '.cm-completionIcon-function:after, .cm-completionIcon-method:after': { content: "'f'" },
+    '.cm-completionIcon-constant:after': { content: "'c'" },
+    '.cm-completionIcon-namespace:after': { content: "'p'" },
     '.cm-completionIcon-keyword:after': { content: "'k'" },
     '.cm-completionIcon-type:after, .cm-completionIcon-class:after, .cm-completionIcon-interface:after': {
         content: "'t'",

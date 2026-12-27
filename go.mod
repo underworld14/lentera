@@ -11,6 +11,7 @@ require (
 	github.com/open-spaced-repetition/go-fsrs/v4 v4.1.0
 	github.com/yuin/goldmark v1.8.7
 	go.laravel.com v0.7.0
+	golang.org/x/tools v0.52.0
 	lentera/checkspec v0.0.0
 	modernc.org/sqlite v1.62.0
 )

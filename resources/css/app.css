@@ -171,6 +171,27 @@
     --sidebar-ring: #f5a93a;
 }
 
+/* Code in the editors and in the lesson text (lib/editor/theme.ts). */
+.syn-k {
+    color: var(--syn-k);
+}
+.syn-s {
+    color: var(--syn-s);
+}
+.syn-t {
+    color: var(--syn-t);
+}
+.syn-f {
+    color: var(--syn-f);
+}
+.syn-c {
+    color: var(--syn-c);
+    font-style: italic;
+}
+.syn-n {
+    color: var(--syn-n);
+}
+
 /* Type scale from the token sheet. */
 @utility type-display {
     font-size: clamp(28px, 2vw + 14px, 34px);

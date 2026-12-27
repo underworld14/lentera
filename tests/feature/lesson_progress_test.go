@@ -487,6 +487,31 @@ func TestARunAcceptsOnlyTheStarterFilesOfACheckableLessonOfTheUser(t *testing.T)
 	client.ActingAs(&other).Get("/runs/1/events").AssertNotFound()
 }
 
+// The cases for the names themselves are in gocomplete. This test covers the
+// request: no run or format test sends a cursor.
+func TestCodeNamesGivesTheNamesAtTheCursorOfTheOpenFile(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	as := client.ActingAs(&user)
+	// The two é are four bytes, and the spaces at the start are part of the code.
+	code := "\n\npackage main\n\n// é é\nvar name = issue."
+	input := map[string]any{"offset": len(code), "files": []map[string]any{
+		{"name": "http.go", "content": code},
+		{"name": "main.go", "content": "package main\n\nvar issue struct{ Title string }\n"},
+	}}
+
+	client.PostJSON("/code-names", input).AssertUnauthorized()
+	as.PostJSON("/code-names", input).AssertOK().
+		AssertJSONPath("names.0.label", "Title").
+		AssertJSONPath("names.0.kind", "property").
+		AssertJSONPath("names.0.detail", "string").
+		AssertJSONPath("import", "")
+
+	input["offset"] = -1
+	as.PostJSON("/code-names", input).AssertOK().AssertJSONPath("names", []any{})
+	as.PostJSON("/code-names", map[string]any{"offset": 0}).AssertUnprocessable()
+}
+
 func TestFormatRunsTheFormatterInTheSandboxAndKeepsTheCodeOnAnError(t *testing.T) {
 	client := tests.New(t)
 	messy := "package main\nfunc Sum(nums []int) int {\nreturn 0 }\n"

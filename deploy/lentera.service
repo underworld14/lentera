@@ -30,6 +30,10 @@ RestrictRealtime=yes
 RestrictNamespaces=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
+# The type check of the Go autocomplete runs student code through go/types,
+# which cannot be stopped. A bad file then restarts only this service.
+MemoryMax=700M
+MemorySwapMax=0
 SystemCallArchitectures=native
 CapabilityBoundingSet=
 ReadWritePaths=/var/lib/lentera

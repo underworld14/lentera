@@ -3,6 +3,7 @@ import {
     completeAnyWord,
     completeFromList,
     completionKeymap,
+    ifNotIn,
     snippetCompletion as snippet,
     type Completion,
     type CompletionSource,
@@ -10,10 +11,11 @@ import {
 import { EditorState, type Extension } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 
+import { goNames, type CodeFile } from './go-names';
 import { normalize } from './languages';
 
 const keywords: Record<string, string[]> = {
-    go: 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var'.split(
+    go: 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var true false nil'.split(
         ' ',
     ),
     python: 'and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield'.split(
@@ -96,9 +98,19 @@ const snippets: Record<string, Completion[]> = {
 };
 snippets.typescript = snippets.javascript;
 
+// Strings and comments, in the names of the language packages.
+const text = ['String', 'FormatString', 'TemplateString', 'Rune', 'Comment', 'LineComment', 'BlockComment'];
+
+// atNewWord stops a list in a string or a comment and after a dot, where a
+// keyword never fits.
+function atNewWord(source: CompletionSource): CompletionSource {
+    return ifNotIn(text, (context) => (context.matchBefore(/\.\s*\w*$/) ? null : source(context)));
+}
+
 // completion gives keyword and snippet completion for a course language, and
-// words from the file where the language package has no local completion.
-export function completion(language: string): Extension {
+// words from the file where the language package has no local completion. For
+// Go, the server gives the names; others are the other Go files of the lesson.
+export function completion(language: string, others: () => CodeFile[] = () => []): Extension {
     const name = normalize(language);
     const list: Completion[] = [
         ...(keywords[name] ?? []).map((label) => ({ label, type: 'keyword' })),
@@ -106,8 +118,9 @@ export function completion(language: string): Extension {
     ];
     // The sources must keep the same identity. A new function on each call
     // makes the editor start the source again and drop its result.
-    const data: { autocomplete: CompletionSource }[] = [{ autocomplete: completeFromList(list) }];
-    // The Go, Python and JavaScript packages already give the names in the
+    const data: { autocomplete: CompletionSource }[] = [{ autocomplete: atNewWord(completeFromList(list)) }];
+    if (name === 'go') data.push({ autocomplete: goNames(others) });
+    // The Python and JavaScript packages already give the names in the
     // file. Words from the file would show these names two times.
     if (name === 'sql' || name === 'c') data.push({ autocomplete: completeAnyWord });
     return [autocompletion({ icons: true }), keymap.of(completionKeymap), EditorState.languageData.of(() => data)];

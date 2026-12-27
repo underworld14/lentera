@@ -21,7 +21,7 @@ Each page and each API route needs a login, except the auth pages, `/up` and the
 | Item | Value |
 | :--- | :--- |
 | Server | Linux with systemd, amd64 or arm64 |
-| Memory | 2 GB or more. The sandbox alone can use 512 MB |
+| Memory | 2 GB or more. The sandbox alone can use 1 GB |
 | Disk | About 10 GB free. The sandbox image is about 3.6 GB |
 | Network | Ports 80 and 443 open. Internet access to build the image |
 | Domain | A DNS record that points to the server |
@@ -94,6 +94,7 @@ rm -rf /root/lentera-bundle
 tar -xzf /root/lentera-bundle.tar.gz -C /root
 cd /root/lentera-bundle
 install -m 0755 lentera /opt/lentera/lentera
+install -m 0755 deploy/lentera-cmd /usr/local/sbin/
 rsync -a --delete cli/ /opt/lentera/cli/
 rsync -a --delete materials/ /srv/lentera/materials/
 runner-image/build.sh /srv/lentera/materials/offline/assets/test_helpers
@@ -124,9 +125,7 @@ Edit `/etc/lentera/env`:
 ```sh
 cp deploy/*.service deploy/*.timer /etc/systemd/system/
 systemctl daemon-reload
-cd /var/lib/lentera
-sudo -u lentera env $(grep -v '^#' /etc/lentera/env | xargs) APP_BASE_PATH=/var/lib/lentera \
-  /opt/lentera/lentera migrate --force
+lentera-cmd migrate --force
 ```
 
 ### 6. Make your account
@@ -137,9 +136,7 @@ In production, the app answers only requests for the host in `APP_URL`. Other ho
 
 ```sh
 # on the server
-cd /var/lib/lentera
-sudo -u lentera env $(grep -v '^#' /etc/lentera/env | xargs) APP_BASE_PATH=/var/lib/lentera HOME=/var/lib/lentera \
-  APP_URL=http://127.0.0.1:8000 SERVER_HOST=127.0.0.1 SERVER_PORT=8000 /opt/lentera/lentera serve
+lentera-cmd APP_URL=http://127.0.0.1:8000 SERVER_HOST=127.0.0.1 SERVER_PORT=8000 serve
 
 # on your computer
 ssh -N -L 8000:127.0.0.1:8000 root@SERVER
@@ -178,10 +175,8 @@ systemctl list-timers 'lentera-*'
 All students share one sandbox queue. Run this while no student is active, because their runs and problem generations wait in the same queue. With the worker running, this queues 3 runs (then 5) at the same time, prints how long each one waited, and deletes the runs:
 
 ```sh
-cd /var/lib/lentera
 for n in 3 5; do
-  sudo -u lentera env $(grep -v '^#' /etc/lentera/env | xargs) APP_BASE_PATH=/var/lib/lentera \
-    /opt/lentera/lentera sandbox:load --students $n
+  lentera-cmd sandbox:load --students $n
 done
 ```
 
@@ -205,6 +200,7 @@ flowchart LR
 | :--- | :--- |
 | `lentera-deploy TAG` | Makes a backup, installs a release, migrates, then calls `/up`. If `/up` fails, the old binary comes back. A migration does not go back: use the backup for that |
 | `lentera-content-sync` | Installs the content from Drive if it is new and `content:check` passes. The version before stays in `/srv/lentera/materials.old` |
+| `lentera-cmd COMMAND` | Runs one command of the app as the `lentera` user, with the settings of `/etc/lentera/env`. Use it, not `sudo ... env`: `sudo` writes the values, keys included, to the system log |
 | `lentera-sandbox-image` | Adds the private course helpers to the public base image |
 
 To send new content to the server, run `scripts/content.sh push` on your computer.
@@ -215,7 +211,7 @@ To send new content to the server, run `scripts/content.sh push` on your compute
 As root, in the `deploy/` folder:
 
 ```sh
-install -m 0755 lentera-deploy lentera-sandbox-image lentera-content-sync /usr/local/sbin/
+install -m 0755 lentera-cmd lentera-deploy lentera-sandbox-image lentera-content-sync /usr/local/sbin/
 cp lentera-content-sync.service lentera-content-sync.timer /etc/systemd/system/
 useradd --create-home --shell /bin/sh deploy
 echo 'deploy ALL=(root) NOPASSWD: /usr/local/sbin/lentera-deploy' > /etc/sudoers.d/lentera-deploy
@@ -257,15 +253,14 @@ rm -rf /root/lentera-bundle
 tar -xzf /root/lentera-bundle.tar.gz -C /root
 cd /root/lentera-bundle
 install -m 0755 lentera /opt/lentera/lentera
+install -m 0755 deploy/lentera-cmd /usr/local/sbin/
 rsync -a --delete cli/ /opt/lentera/cli/
 rsync -a --delete materials/ /srv/lentera/materials/
 runner-image/build.sh /srv/lentera/materials/offline/assets/test_helpers
 
 sqlite3 /var/lib/lentera/storage/database.sqlite "PRAGMA foreign_key_check;"   # must print nothing
 
-cd /var/lib/lentera
-sudo -u lentera env $(grep -v '^#' /etc/lentera/env | xargs) APP_BASE_PATH=/var/lib/lentera \
-  /opt/lentera/lentera migrate --force
+lentera-cmd migrate --force
 systemctl restart lentera
 
 docker rm -f lentera-sandbox lentera-sandbox-net lentera-sandbox-proxy 2>/dev/null || true

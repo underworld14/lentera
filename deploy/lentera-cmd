@@ -1,0 +1,18 @@
+#!/bin/bash
+# lentera-cmd [NAME=VALUE...] COMMAND [ARGS...]: run one command of the app as
+# the lentera user, with the settings of /etc/lentera/env (LEN-129).
+#
+# systemd reads the env file. Do not put its values on a command line: sudo
+# and systemd write command lines to the system log, and the file has keys.
+set -euo pipefail
+
+vars=()
+while [[ ${1:-} =~ ^[A-Z_]+= ]]; do
+	vars+=("$1")
+	shift
+done
+
+exec systemd-run --quiet --collect --wait --pipe --pty --uid=lentera --gid=lentera \
+	--property=EnvironmentFile=/etc/lentera/env --property=WorkingDirectory=/var/lib/lentera \
+	/usr/bin/env APP_BASE_PATH=/var/lib/lentera HOME=/var/lib/lentera ${vars[@]+"${vars[@]}"} \
+	/opt/lentera/lentera "$@"

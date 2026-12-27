@@ -23,10 +23,8 @@ tar -xzf "$work/content.tar.gz" -C "$work" --no-same-owner --warning=no-unknown-
 chmod 0755 "$work"
 chmod -R u=rwX,go=rX "$work/materials"
 
-(cd /var/lib/lentera && sudo -u lentera env $(grep -v '^#' /etc/lentera/env | xargs) \
-	APP_BASE_PATH=/var/lib/lentera HOME=/var/lib/lentera \
-	CONTENT_DIR="$work/materials/lms-data" MEDIA_DIR="$work/materials" MATERIALS_DIR="$work/materials" \
-	/opt/lentera/lentera content:check | tail -2)
+/usr/local/sbin/lentera-cmd CONTENT_DIR="$work/materials/lms-data" MEDIA_DIR="$work/materials" \
+	MATERIALS_DIR="$work/materials" content:check | tail -2
 
 rm -rf "$live.old"
 if [ -e "$live" ]; then mv "$live" "$live.old"; fi

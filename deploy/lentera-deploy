@@ -19,11 +19,6 @@ app=/opt/lentera
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-lentera() {
-	(cd /var/lib/lentera && sudo -u lentera env $(grep -v '^#' /etc/lentera/env | xargs) \
-		APP_BASE_PATH=/var/lib/lentera HOME=/var/lib/lentera "$app/lentera" "$@")
-}
-
 healthy() {
 	local host
 	host=$(sed -n 's#^APP_URL=https\{0,1\}://##p' /etc/lentera/env)
@@ -54,7 +49,7 @@ cp -p "$app/lentera" "$app/lentera.prev"
 install -m 0755 new/lentera "$app/lentera.new"
 mv "$app/lentera.new" "$app/lentera"
 
-if lentera migrate --force && systemctl restart lentera && healthy; then
+if /usr/local/sbin/lentera-cmd migrate --force && systemctl restart lentera && healthy; then
 	rsync -a --delete new/cli/ "$app/cli/"
 	systemctl start lentera-worker lentera-scheduler.timer
 else

@@ -46,7 +46,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # svelte-check loads the Vite config in dev mode, and laravel-vite-plugin
+      # refuses that when CI is set. No server starts here.
       - run: npm run check
+        env:
+          LARAVEL_BYPASS_ENV_CHECK: 1
 
   # The sandbox image without the private course helpers. The tag is the hash of
   # runner-image/, so an unchanged folder needs no build.

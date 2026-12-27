@@ -1,0 +1,42 @@
+{
+ "generatedAt": "2026-12-13T00:00:00Z",
+ "root": ".",
+ "paths": [
+  {
+   "id": "sample-path",
+   "title": "Sample path",
+   "courses": [
+    "sample-go-basics"
+   ]
+  },
+  {
+   "id": "sample-tools-path",
+   "title": "Sample tools path",
+   "courses": [
+    "sample-go-basics"
+   ]
+  }
+ ],
+ "courses": [
+  {
+   "slug": "sample-go-basics",
+   "title": "Sample Go Basics",
+   "language": "go",
+   "chapterCount": 2,
+   "lessonCount": 6,
+   "quizCount": 3,
+   "challengeCount": 4,
+   "testedChallengeCount": 2
+  },
+  {
+   "slug": "sample-checks",
+   "title": "Sample Checks",
+   "language": "go",
+   "chapterCount": 1,
+   "lessonCount": 6,
+   "quizCount": 0,
+   "challengeCount": 6,
+   "testedChallengeCount": 2
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+#!/usr/local/bin/python3.14
+"""lentera-python FILE [ARG...]
+
+Runs FILE as __main__ like Pyodide does: an await at the top level of the
+file works. The Python HTTP clients lessons run in Pyodide, and their
+main.py ends with "await main()".
+"""
+
+import ast
+import asyncio
+import os
+import sys
+import traceback
+import types
+
+path = sys.argv[1]
+sys.argv = sys.argv[1:]
+sys.path[0] = os.path.dirname(os.path.abspath(path))
+with open(path, encoding="utf-8") as source:
+    code = compile(source.read(), path, "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+module = types.ModuleType("__main__")
+module.__file__ = path
+sys.modules["__main__"] = module
+
+
+def run() -> None:
+    result = eval(code, module.__dict__)
+    if asyncio.iscoroutine(result):
+        asyncio.run(result)
+
+
+try:
+    run()
+except SystemExit:
+    raise
+except BaseException as error:
+    # Show only the frames of the learner code, as Pyodide does: not the
+    # frames of this runner and of asyncio.
+    shown = traceback.TracebackException.from_exception(error)
+    shown.stack = traceback.StackSummary.from_list(
+        [f for f in shown.stack if f.filename != __file__ and os.sep + "asyncio" + os.sep not in f.filename]
+    )
+    print("".join(shown.format()), end="", file=sys.stderr)
+    sys.exit(1)

@@ -1,0 +1,23 @@
+/app
+/node_modules
+/.vite
+/public/build
+/public/hot
+/bootstrap/ssr
+.env
+/storage/framework/air
+/storage/framework/air-queue
+/storage/*.sqlite*
+
+# Private course materials (lms-data, videos). Never commit.
+/materials/
+# Map of video file names to private Drive file ids (LEN-063). Never commit.
+video-map.json
+# Local agent and diagram working files
+/.claude/
+/.remember/
+/.archify/
+/.artifacts/
+
+# VM bundle (LEN-069)
+/dist/

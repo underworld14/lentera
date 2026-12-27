@@ -1,0 +1,45 @@
+# The queue worker. It runs the challenge checks and keeps the code sandbox
+# container running.
+[Unit]
+Description=Lentera queue worker
+After=network-online.target docker.service lentera.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=lentera
+Group=lentera
+WorkingDirectory=/var/lib/lentera
+EnvironmentFile=/etc/lentera/env
+Environment=APP_BASE_PATH=/var/lib/lentera HOME=/var/lib/lentera
+StateDirectory=lentera
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/lentera
+SupplementaryGroups=docker
+ExecStart=/opt/lentera/lentera queue:work --sleep 1
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

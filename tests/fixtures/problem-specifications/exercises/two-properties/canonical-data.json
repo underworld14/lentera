@@ -1,0 +1,4 @@
+{"exercise": "two-properties", "cases": [
+  {"uuid": "t1", "description": "a", "property": "first", "input": {"x": 1}, "expected": 1},
+  {"uuid": "t2", "description": "b", "property": "second", "input": {"x": 1}, "expected": 2}
+]}

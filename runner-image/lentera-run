@@ -1,0 +1,18 @@
+#!/bin/sh
+# lentera-run DIR SECONDS
+# Runs DIR/.lentera/run.sh in a new session. The session id goes to
+# DIR/.lentera/sid, so the runner can kill all processes of the run after it.
+# timeout kills the process group with SIGKILL after SECONDS (exit 137).
+# The kernel can kill a child for memory while its parent goes on (go test
+# runs the test binary as a child). So a failed run in which the oom_kill
+# count of the container went up also ends with 137: the memory limit.
+set -eu
+cd "$1"
+oom_kills() { sed -n 's/^oom_kill //p' /sys/fs/cgroup/memory.events 2>/dev/null || true; }
+before=$(oom_kills)
+code=0
+setsid --wait sh -c 'echo $$ > .lentera/sid; exec timeout -s KILL "$0" prlimit --nofile=512 --nproc=192 --fsize=67108864 --core=0 -- sh .lentera/run.sh' "$2" || code=$?
+if [ "$code" -ne 0 ] && [ "$(oom_kills)" != "$before" ]; then
+	exit 137
+fi
+exit "$code"

@@ -1,0 +1,7 @@
+{
+  "exercise": "big-number",
+  "cases": [
+    {"uuid": "b1", "description": "small", "property": "double", "input": {"value": 2}, "expected": 4},
+    {"uuid": "b2", "description": "past 2^53", "property": "double", "input": {"value": 4503599627370497}, "expected": 9007199254740994}
+  ]
+}

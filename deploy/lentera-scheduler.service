@@ -1,0 +1,37 @@
+# Runs the scheduled tasks one time. lentera-scheduler.timer starts it every minute.
+[Unit]
+Description=Lentera scheduled tasks
+After=docker.service
+
+[Service]
+Type=oneshot
+User=lentera
+Group=lentera
+WorkingDirectory=/var/lib/lentera
+EnvironmentFile=/etc/lentera/env
+Environment=APP_BASE_PATH=/var/lib/lentera HOME=/var/lib/lentera
+StateDirectory=lentera
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/lentera
+# The schedule restarts the sandbox every day, so it needs Docker.
+SupplementaryGroups=docker
+ExecStart=/opt/lentera/lentera schedule:run

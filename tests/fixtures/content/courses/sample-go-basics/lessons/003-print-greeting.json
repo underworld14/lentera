@@ -1,0 +1,50 @@
+{
+ "id": "003-print-greeting",
+ "course": "sample-go-basics",
+ "chapter": 1,
+ "chapterTitle": "Getting started",
+ "number": 3,
+ "lessonInChapter": 3,
+ "title": "Print a greeting",
+ "kind": "challenge",
+ "source": null,
+ "content": "Print `Hello, Lentera!` to standard output.\n",
+ "videos": [],
+ "quiz": [],
+ "challenge": {
+  "language": "go",
+  "files": {
+   "starter": [
+    {
+     "name": "main.go",
+     "language": "go",
+     "content": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\t// TODO: print the greeting\n\tfmt.Println(\"\")\n}\n"
+    }
+   ],
+   "solution": [
+    {
+     "name": "main.go",
+     "language": "go",
+     "content": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"Hello, Lentera!\")\n}\n"
+    }
+   ],
+   "tests": []
+  },
+  "run": {
+   "setup": [
+    "go mod init lesson"
+   ],
+   "test": []
+  },
+  "expectedOutput": "Hello, Lentera!\n",
+  "expectedCommand": "go run .",
+  "notes": [
+   "Fixture lesson. Written for Lentera tests, not course content."
+  ],
+  "weakTest": false,
+  "truncatedTest": false,
+  "projectDir": null,
+  "projectFiles": [],
+  "cliChecks": null
+ }
+}

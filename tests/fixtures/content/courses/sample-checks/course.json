@@ -1,0 +1,20 @@
+{
+ "slug": "sample-checks",
+ "title": "Sample Checks",
+ "language": "go",
+ "source": null,
+ "chapters": [
+  {
+   "number": 1,
+   "title": "Special checks",
+   "lessons": [
+    "001-print-total",
+    "002-parse-config",
+    "003-notes-api",
+    "004-shell-greeter",
+    "005-share-your-repo",
+    "006-read-the-notes"
+   ]
+  }
+ ]
+}

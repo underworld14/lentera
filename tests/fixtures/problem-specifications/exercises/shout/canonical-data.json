@@ -1,0 +1,8 @@
+{
+  "exercise": "shout",
+  "cases": [
+    {"uuid": "s1", "description": "one word", "property": "shout", "input": {"words": ["hi"]}, "expected": ["HI"]},
+    {"uuid": "s2", "description": "no words", "property": "shout", "input": {"words": []}, "expected": []},
+    {"uuid": "s3", "description": "quote \"and\" slash \\", "property": "shout", "input": {"words": ["a\"b", "c"]}, "expected": ["A\"B", "C"]}
+  ]
+}

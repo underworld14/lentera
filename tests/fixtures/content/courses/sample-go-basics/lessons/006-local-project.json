@@ -1,0 +1,36 @@
+{
+ "id": "006-local-project",
+ "course": "sample-go-basics",
+ "chapter": 2,
+ "chapterTitle": "Loops",
+ "number": 6,
+ "lessonInChapter": 3,
+ "title": "Local project",
+ "kind": "project",
+ "source": null,
+ "content": "Build a tiny CLI on your laptop, then run the checks with the Lentera CLI.\n",
+ "videos": [],
+ "quiz": [],
+ "challenge": {
+  "language": "go",
+  "files": {
+   "starter": [],
+   "solution": [],
+   "tests": []
+  },
+  "run": {
+   "setup": [],
+   "test": []
+  },
+  "expectedOutput": null,
+  "expectedCommand": null,
+  "notes": [
+   "Fixture lesson. Written for Lentera tests, not course content."
+  ],
+  "weakTest": false,
+  "truncatedTest": false,
+  "projectDir": null,
+  "projectFiles": [],
+  "cliChecks": "Run `go run . hello` and expect the output to contain `hello`."
+ }
+}

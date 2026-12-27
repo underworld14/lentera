@@ -1,0 +1,36 @@
+{
+ "id": "006-read-the-notes",
+ "course": "sample-checks",
+ "chapter": 1,
+ "chapterTitle": "Special checks",
+ "number": 6,
+ "lessonInChapter": 6,
+ "title": "Read the notes",
+ "source": null,
+ "kind": "challenge",
+ "content": "Read the sample notes. No test and no reference solution exist for this lesson.\n",
+ "videos": [],
+ "quiz": [],
+ "challenge": {
+  "language": "go",
+  "files": {
+   "starter": [],
+   "solution": [],
+   "tests": []
+  },
+  "run": {
+   "setup": [],
+   "test": []
+  },
+  "expectedOutput": null,
+  "expectedCommand": null,
+  "notes": [
+   "Fixture lesson. Written for Lentera tests, not course content."
+  ],
+  "weakTest": false,
+  "truncatedTest": false,
+  "projectDir": null,
+  "projectFiles": [],
+  "cliChecks": null
+ }
+}

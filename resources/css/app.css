@@ -1,0 +1,212 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn-svelte/tailwind.css';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import './code.css';
+@import './lesson.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@source '../js';
+
+@source not '../../storage';
+
+@source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
+
+/* Tokens from docs/design/screens/Tokens.dc.html (Lentera UI spike).
+   Hex values stay as the design gives them. */
+@theme {
+    --shadow-xs: var(--shadow-btn);
+    --shadow-sm: var(--shadow-card);
+}
+
+@theme inline {
+    --font-sans: 'Geist Variable', system-ui, sans-serif;
+    --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+    --font-heading: var(--font-sans);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-destructive-bg: var(--destructive-bg);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-success: var(--success);
+    --color-success-bg: var(--success-bg);
+    --color-control: var(--control);
+    --color-code-bg: var(--code-bg);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    /* Radius steps 6, 10, 12 and full. */
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 10px;
+    --radius-xl: 12px;
+    --radius-2xl: 16px;
+    --radius-3xl: 16px;
+    --radius-4xl: 9999px;
+}
+
+:root {
+    --background: #fafaf9;
+    --foreground: #1c1917;
+    --card: #ffffff;
+    --card-foreground: #1c1917;
+    --popover: #ffffff;
+    --popover-foreground: #1c1917;
+    --primary: #f2a324;
+    --primary-foreground: #1c1917;
+    --secondary: #f3f2f0;
+    --secondary-foreground: #1c1917;
+    --muted: #f3f2f0;
+    --muted-foreground: #68615b;
+    --accent: #fdf1dc;
+    --accent-foreground: #8a4b08;
+    --destructive: #c62828;
+    --destructive-bg: #fdecec;
+    --destructive-foreground: #ffffff;
+    --success: #0f766e;
+    --success-bg: #e3f4f1;
+    --border: #e7e4e0;
+    --input: #e7e4e0;
+    --ring: #e8950e;
+    --control: #ffffff;
+    --code-bg: #ffffff;
+    --syn-k: #b45309;
+    --syn-s: #0f766e;
+    --syn-t: #1d4ed8;
+    --syn-f: #7c3aed;
+    --syn-c: #8a837d;
+    --syn-n: #c2410c;
+    --chart-1: #f2a324;
+    --chart-2: #0f766e;
+    --chart-3: #1d4ed8;
+    --chart-4: #7c3aed;
+    --chart-5: #c2410c;
+    --radius: 12px;
+    --shadow-card: 0 0 0 1px rgb(28 25 23 / 0.07), 0 1px 2px rgb(28 25 23 / 0.12);
+    --shadow-btn: 0 0 0 1px rgb(28 25 23 / 0.08), 0 1px 2px rgb(28 25 23 / 0.12);
+    --shadow-toast: 0 0 0 1px rgb(28 25 23 / 0.08), 0 6px 8px -4px rgb(28 25 23 / 0.16), 0 1px 2px rgb(28 25 23 / 0.12);
+    --sidebar: #fafaf9;
+    --sidebar-foreground: #1c1917;
+    --sidebar-primary: #f2a324;
+    --sidebar-primary-foreground: #1c1917;
+    --sidebar-accent: #f3f2f0;
+    --sidebar-accent-foreground: #1c1917;
+    --sidebar-border: #e7e4e0;
+    --sidebar-ring: #e8950e;
+}
+
+.dark {
+    --background: #12110f;
+    --foreground: #f4f2ef;
+    --card: #1b1916;
+    --card-foreground: #f4f2ef;
+    --popover: #1b1916;
+    --popover-foreground: #f4f2ef;
+    --primary: #f5a93a;
+    --primary-foreground: #1c1917;
+    --secondary: #25221f;
+    --secondary-foreground: #f4f2ef;
+    --muted: #25221f;
+    --muted-foreground: #a8a29e;
+    --accent: #2e2414;
+    --accent-foreground: #fcd38a;
+    --destructive: #f48383;
+    --destructive-bg: #3a1a1a;
+    --destructive-foreground: #1c1917;
+    --success: #3ccfb8;
+    --success-bg: #11302b;
+    --border: #332f2a;
+    --input: #332f2a;
+    --ring: #f5a93a;
+    --control: #2a2723;
+    --code-bg: #161412;
+    --syn-k: #f5b451;
+    --syn-s: #5ee2cf;
+    --syn-t: #93c5fd;
+    --syn-f: #c4b5fd;
+    --syn-c: #8f8882;
+    --syn-n: #fdba74;
+    --chart-1: #f5a93a;
+    --chart-2: #3ccfb8;
+    --chart-3: #93c5fd;
+    --chart-4: #c4b5fd;
+    --chart-5: #fdba74;
+    --shadow-card: 0 0 0 0.5px #3a352f, 0 1px 2px rgb(0 0 0 / 0.5);
+    --shadow-btn: 0 0 0 0.5px #4a443d, 0 1px 2px rgb(0 0 0 / 0.5);
+    --shadow-toast: 0 0 0 0.5px #4a443d, 0 6px 8px -4px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.5);
+    --sidebar: #12110f;
+    --sidebar-foreground: #f4f2ef;
+    --sidebar-primary: #f5a93a;
+    --sidebar-primary-foreground: #1c1917;
+    --sidebar-accent: #25221f;
+    --sidebar-accent-foreground: #f4f2ef;
+    --sidebar-border: #332f2a;
+    --sidebar-ring: #f5a93a;
+}
+
+/* Type scale from the token sheet. */
+@utility type-display {
+    font-size: clamp(28px, 2vw + 14px, 34px);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+}
+@utility type-title {
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+}
+@utility type-heading {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+    body {
+        @apply bg-background text-foreground;
+    }
+    button:not(:disabled),
+    [role='button']:not(:disabled) {
+        cursor: pointer;
+    }
+    html {
+        @apply font-sans;
+        -webkit-font-smoothing: antialiased;
+    }
+    :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+}

@@ -1,0 +1,59 @@
+{
+ "id": "001-print-total",
+ "course": "sample-checks",
+ "chapter": 1,
+ "chapterTitle": "Special checks",
+ "number": 1,
+ "lessonInChapter": 1,
+ "title": "Print a total",
+ "kind": "challenge",
+ "source": null,
+ "content": "`Total` is done. Make `main` print `Total: 6` for the numbers 1, 2 and 3.\n",
+ "videos": [],
+ "quiz": [],
+ "challenge": {
+  "language": "go",
+  "files": {
+   "starter": [
+    {
+     "name": "main.go",
+     "language": "go",
+     "content": "package main\n\nimport \"fmt\"\n\nfunc Total(nums []int) int {\n\ttotal := 0\n\tfor _, n := range nums {\n\t\ttotal += n\n\t}\n\treturn total\n}\n\nfunc main() {\n\t// TODO: print the total of 1, 2 and 3\n\tfmt.Println(\"\")\n}\n"
+    }
+   ],
+   "solution": [
+    {
+     "name": "main.go",
+     "language": "go",
+     "content": "package main\n\nimport \"fmt\"\n\nfunc Total(nums []int) int {\n\ttotal := 0\n\tfor _, n := range nums {\n\t\ttotal += n\n\t}\n\treturn total\n}\n\nfunc main() {\n\tfmt.Printf(\"Total: %d\\n\", Total([]int{1, 2, 3}))\n}\n"
+    }
+   ],
+   "tests": [
+    {
+     "name": "main_test.go",
+     "language": "go",
+     "content": "package main\n\nimport \"testing\"\n\nfunc TestTotal(t *testing.T) {\n\tif got := Total([]int{1, 2, 3}); got != 6 {\n\t\tt.Errorf(\"Total = %d, want 6\", got)\n\t}\n}\n"
+    }
+   ]
+  },
+  "run": {
+   "setup": [
+    "go mod init lesson"
+   ],
+   "test": [
+    "go test ./..."
+   ]
+  },
+  "expectedOutput": "Total: 6\n",
+  "expectedCommand": "go run .",
+  "notes": [
+   "Fixture lesson. Written for Lentera tests, not course content.",
+   "The test also passes for the starter code, so the check also compares the output."
+  ],
+  "weakTest": true,
+  "truncatedTest": false,
+  "projectDir": null,
+  "projectFiles": [],
+  "cliChecks": null
+ }
+}

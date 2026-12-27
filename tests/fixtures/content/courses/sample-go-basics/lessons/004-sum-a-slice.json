@@ -1,0 +1,58 @@
+{
+ "id": "004-sum-a-slice",
+ "course": "sample-go-basics",
+ "chapter": 2,
+ "chapterTitle": "Loops",
+ "number": 4,
+ "lessonInChapter": 1,
+ "title": "Sum a slice",
+ "kind": "challenge",
+ "source": null,
+ "content": "Complete `Sum` so it returns the total of all numbers.\n",
+ "videos": [],
+ "quiz": [],
+ "challenge": {
+  "language": "go",
+  "files": {
+   "starter": [
+    {
+     "name": "main.go",
+     "language": "go",
+     "content": "package main\n\n// Sum returns the total of all numbers in nums.\nfunc Sum(nums []int) int {\n\t// TODO: add each number to the total\n\treturn 0\n}\n"
+    }
+   ],
+   "solution": [
+    {
+     "name": "main.go",
+     "language": "go",
+     "content": "package main\n\n// Sum returns the total of all numbers in nums.\nfunc Sum(nums []int) int {\n\ttotal := 0\n\tfor _, n := range nums {\n\t\ttotal += n\n\t}\n\treturn total\n}\n"
+    }
+   ],
+   "tests": [
+    {
+     "name": "main_test.go",
+     "language": "go",
+     "content": "package main\n\nimport \"testing\"\n\nfunc TestSum(t *testing.T) {\n\tcases := []struct {\n\t\tin   []int\n\t\twant int\n\t}{\n\t\t{nil, 0},\n\t\t{[]int{4}, 4},\n\t\t{[]int{1, 2, 3}, 6},\n\t\t{[]int{-2, 5}, 3},\n\t}\n\tfor _, c := range cases {\n\t\tif got := Sum(c.in); got != c.want {\n\t\t\tt.Errorf(\"Sum(%v) = %d, want %d\", c.in, got, c.want)\n\t\t}\n\t}\n}\n"
+    }
+   ]
+  },
+  "run": {
+   "setup": [
+    "go mod init lesson"
+   ],
+   "test": [
+    "go test ./..."
+   ]
+  },
+  "expectedOutput": null,
+  "expectedCommand": null,
+  "notes": [
+   "Fixture lesson. Written for Lentera tests, not course content."
+  ],
+  "weakTest": false,
+  "truncatedTest": false,
+  "projectDir": null,
+  "projectFiles": [],
+  "cliChecks": null
+ }
+}

@@ -1,0 +1,34 @@
+{
+ "id": "002-variables-quiz",
+ "course": "sample-go-basics",
+ "chapter": 1,
+ "chapterTitle": "Getting started",
+ "number": 2,
+ "lessonInChapter": 2,
+ "title": "Variables quiz",
+ "kind": "quiz",
+ "source": null,
+ "content": "Answer the questions below.\n",
+ "videos": [],
+ "quiz": [
+  {
+   "question": "Which keyword declares a variable in Go?",
+   "options": [
+    "var",
+    "let",
+    "def",
+    "dim"
+   ],
+   "answerIndex": 0
+  },
+  {
+   "question": "What does <u>:=</u> do?",
+   "options": [
+    "Compares two values",
+    "Declares and assigns a variable",
+    "Imports a package"
+   ],
+   "answerIndex": 1
+  }
+ ]
+}

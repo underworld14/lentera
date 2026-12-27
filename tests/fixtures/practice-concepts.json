@@ -1,0 +1,4 @@
+{
+  "loops": ["sample-go-basics/004-sum-a-slice"],
+  "strings": ["sample-go-basics/004-sum-a-slice", "sample-go-basics/005-count-words"]
+}

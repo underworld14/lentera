@@ -1,0 +1,44 @@
+# The web server. It listens on 127.0.0.1 only; Caddy sends HTTPS traffic to it.
+[Unit]
+Description=Lentera web server
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lentera
+Group=lentera
+WorkingDirectory=/var/lib/lentera
+EnvironmentFile=/etc/lentera/env
+Environment=APP_BASE_PATH=/var/lib/lentera HOME=/var/lib/lentera
+StateDirectory=lentera
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/lentera
+# No docker group: the worker runs all sandbox jobs, also the formatter.
+Environment=SERVER_HOST=127.0.0.1 SERVER_PORT=8000 SERVER_SHUTDOWN_TIMEOUT=25
+ExecStart=/opt/lentera/lentera serve
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

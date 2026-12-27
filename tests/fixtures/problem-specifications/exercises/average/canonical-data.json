@@ -1,0 +1,8 @@
+{
+  "exercise": "average",
+  "cases": [
+    {"uuid": "v1", "description": "whole numbers", "property": "mean", "input": {"values": [1, 2]}, "expected": 1.5},
+    {"uuid": "v2", "description": "one value", "property": "mean", "input": {"values": [2.25]}, "expected": 2.25},
+    {"uuid": "v3", "description": "thirds", "property": "mean", "input": {"values": [1, 1, 2]}, "expected": 1.33}
+  ]
+}

@@ -1,0 +1,10 @@
+# Installs new course content from Google Drive.
+# lentera-content-sync.timer starts it every 10 minutes.
+[Unit]
+Description=Lentera content sync
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lentera-content-sync

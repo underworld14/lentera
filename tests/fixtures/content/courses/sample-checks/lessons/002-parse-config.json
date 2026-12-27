@@ -1,0 +1,53 @@
+{
+ "id": "002-parse-config",
+ "course": "sample-checks",
+ "chapter": 1,
+ "chapterTitle": "Special checks",
+ "number": 2,
+ "lessonInChapter": 2,
+ "title": "Parse a config line",
+ "kind": "challenge",
+ "source": null,
+ "content": "Complete `Parse` so that `a=1` gives a map with the key `a` and the value `1`.\n",
+ "videos": [],
+ "quiz": [],
+ "challenge": {
+  "language": "go",
+  "files": {
+   "starter": [
+    {
+     "name": "main.go",
+     "language": "go",
+     "content": "package main\n\n// Parse reads one key=value line.\nfunc Parse(line string) map[string]string {\n\t// TODO: split the line at the first =\n\treturn nil\n}\n"
+    }
+   ],
+   "solution": [],
+   "tests": [
+    {
+     "name": "main_test.go",
+     "language": "go",
+     "content": "package main\n\nimport \"testing\"\n\nfunc TestParse(t *testing.T) {\n\tif got := Parse(\"a=1\"); got[\"a\"] != \"1\" {\n"
+    }
+   ]
+  },
+  "run": {
+   "setup": [
+    "go mod init lesson"
+   ],
+   "test": [
+    "go test ./..."
+   ]
+  },
+  "expectedOutput": null,
+  "expectedCommand": null,
+  "notes": [
+   "Fixture lesson. Written for Lentera tests, not course content.",
+   "The captured test file is cut and there is no reference solution."
+  ],
+  "weakTest": false,
+  "truncatedTest": true,
+  "projectDir": null,
+  "projectFiles": [],
+  "cliChecks": null
+ }
+}

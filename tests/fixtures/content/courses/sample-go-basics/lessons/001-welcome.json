@@ -1,0 +1,25 @@
+{
+ "id": "001-welcome",
+ "course": "sample-go-basics",
+ "chapter": 1,
+ "chapterTitle": "Getting started",
+ "number": 1,
+ "lessonInChapter": 1,
+ "title": "Welcome",
+ "kind": "reading",
+ "source": null,
+ "content": "This sample course exists only for tests.\n\n## What you will do\n\n- Read a lesson\n- Answer a quiz\n- Pass a challenge\n\n![Lamp diagram](offline/assets/sample-lamp.svg)\n\n```go\nfmt.Println(\"light\")\n```\n",
+ "videos": [
+  {
+   "file": "offline/videos/sample-intro-1920x1080.mp4",
+   "url": null,
+   "title": "Sample intro video"
+  },
+  {
+   "file": "offline/videos/Sample%20outro_1080.mp4",
+   "url": null,
+   "title": "Sample outro video"
+  }
+ ],
+ "quiz": []
+}

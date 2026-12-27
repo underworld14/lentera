@@ -1,0 +1,164 @@
+{
+ "course": "sample-checks",
+ "lessons": [
+  {
+   "lessonId": "003-notes-api",
+   "title": "Notes API",
+   "family": "lentera-run",
+   "baseUrl": null,
+   "steps": [
+    {
+     "kind": "http",
+     "title": "Log in",
+     "method": "POST",
+     "url": "/api/login",
+     "headers": {},
+     "auth": null,
+     "bodyFormat": "form",
+     "body": "{\n  \"email\": \"ada@example.com\",\n  \"password\": \"sample-password\"\n}",
+     "captures": [
+      {
+       "from": "header",
+       "header": "Set-Cookie",
+       "regex": "^(session_id=[^;]+)",
+       "var": "sessionCookie"
+      }
+     ],
+     "expect": {
+      "status": 302,
+      "bodyContains": [],
+      "bodyNotContains": [],
+      "headers": [
+       {
+        "name": "Location",
+        "op": "equal",
+        "value": "/notes"
+       }
+      ],
+      "jsonPaths": [],
+      "jq": []
+     }
+    },
+    {
+     "kind": "http",
+     "title": null,
+     "method": "GET",
+     "url": "/api/notes",
+     "headers": {
+      "Cookie": "${sessionCookie}"
+     },
+     "auth": null,
+     "bodyFormat": null,
+     "body": null,
+     "expect": {
+      "status": 200,
+      "bodyContains": [],
+      "bodyNotContains": [],
+      "headers": [],
+      "jsonPaths": [
+       {
+        "op": "gt",
+        "path": ".count",
+        "value": "0"
+       },
+       {
+        "op": "eq",
+        "path": ".owner",
+        "value": "ada@example.com"
+       }
+      ],
+      "jq": [
+       {
+        "query": ".notes | length",
+        "assertions": [
+         {
+          "op": ">=",
+          "text": "int >= 1",
+          "type": "int",
+          "value": 1
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "kind": "confirm",
+     "title": "Did you stop the server?",
+     "options": [
+      "Yes"
+     ]
+    }
+   ],
+   "unparsed": [],
+   "needs": [],
+   "ignored": [
+    "Sample line that the platform does not read."
+   ]
+  },
+  {
+   "lessonId": "004-shell-greeter",
+   "title": "Shell greeter",
+   "family": "lentera-run",
+   "baseUrl": null,
+   "steps": [
+    {
+     "kind": "cli",
+     "title": "Run the greeter",
+     "command": "sh greet.sh Ada",
+     "expect": {
+      "exitCode": 0,
+      "stdoutContainsAll": [
+       "Hello, Ada"
+      ],
+      "stdoutContainsNone": [],
+      "stdoutEquals": null,
+      "stdoutMoreThanLines": null,
+      "jq": []
+     }
+    },
+    {
+     "kind": "transcript",
+     "title": null,
+     "transcriptContains": [
+      "sh",
+      "greet.sh"
+     ],
+     "expect": {
+      "exitCode": 0,
+      "stdoutContainsAll": [],
+      "stdoutContainsNone": [],
+      "stdoutEquals": null,
+      "stdoutMoreThanLines": null,
+      "jq": []
+     }
+    }
+   ],
+   "unparsed": [],
+   "needs": []
+  },
+  {
+   "lessonId": "005-share-your-repo",
+   "title": "Share your repo",
+   "family": "repo",
+   "baseUrl": null,
+   "steps": [
+    {
+     "kind": "repo",
+     "title": "Paste the link to your public repo:",
+     "check": "pasted-link"
+    },
+    {
+     "kind": "interview",
+     "title": "Interview with the sample guide",
+     "prompt": "Describe your project in two sentences.",
+     "criteria": [
+      "The learner names what the project does."
+     ]
+    }
+   ],
+   "unparsed": [],
+   "needs": []
+  }
+ ]
+}

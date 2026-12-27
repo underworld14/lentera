@@ -1,0 +1,30 @@
+{
+ "course": "sample-go-basics",
+ "lessons": [
+  {
+   "lessonId": "006-local-project",
+   "title": "Local project",
+   "family": "lentera-run",
+   "baseUrl": null,
+   "steps": [
+    {
+     "kind": "cli",
+     "title": "Say hello",
+     "command": "go run . hello",
+     "expect": {
+      "exitCode": 0,
+      "stdoutContainsAll": [
+       "hello"
+      ],
+      "stdoutContainsNone": [],
+      "stdoutEquals": null,
+      "stdoutMoreThanLines": null,
+      "jq": []
+     }
+    }
+   ],
+   "unparsed": [],
+   "needs": []
+  }
+ ]
+}

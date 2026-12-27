@@ -1,0 +1,131 @@
+# Tests every push and pull request. A push to main also makes a release and
+# deploys it to the VM (LEN-119). See deploy/README.md.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: "**/go.sum"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      # main.go embeds public/build, so the frontend comes first.
+      - run: npm ci
+      - run: npm run build
+      - name: Settings for the tests
+        run: |
+          cp .env.example .env
+          sed -i 's#^CONTENT_DIR=.*#CONTENT_DIR=tests/fixtures/content#' .env
+      - run: go vet ./...
+      - run: go test ./...
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  # The sandbox image without the private course helpers. The tag is the hash of
+  # runner-image/, so an unchanged folder needs no build.
+  runner-image:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: tag
+        run: |
+          hash=$(git rev-parse HEAD:runner-image | cut -c1-16)
+          image=ghcr.io/${{ github.repository }}-runner:$hash
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          if docker manifest inspect "$image" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.tag.outputs.exists != 'true'
+        env:
+          RUNNER_IMAGE: ${{ steps.tag.outputs.image }}
+        run: |
+          runner-image/build.sh
+          docker push "$RUNNER_IMAGE"
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: [go, frontend, runner-image]
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://lentera.kilaslab.com
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: "**/go.sum"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: scripts/build.sh out
+      - name: Make the release
+        id: release
+        run: |
+          tag=build-$(date -u +%Y%m%d%H%M%S)-$(git rev-parse --short=12 HEAD)
+          mkdir release
+          tar -czf release/lentera-linux-amd64.tar.gz -C out lentera cli
+          echo "${{ needs.runner-image.outputs.image }}" > release/runner-base.txt
+          (cd release && sha256sum lentera-linux-amd64.tar.gz runner-base.txt > SHA256SUMS)
+          gh release create "$tag" release/* --target "$GITHUB_SHA" --title "$tag" --notes ""
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Deploy to the VM
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          SSH_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -d -m 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy)
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o ServerAliveInterval=30 "deploy@$SSH_HOST" "${{ steps.release.outputs.tag }}"
+      - name: Check the site
+        run: curl -fsS --retry 5 --retry-all-errors https://lentera.kilaslab.com/up > /dev/null
+      - name: Keep the 10 newest releases
+        run: |
+          gh release list --limit 100 --json tagName --jq '.[10:][].tagName | select(startswith("build-"))' |
+            while read -r old; do gh release delete "$old" --yes --cleanup-tag; done

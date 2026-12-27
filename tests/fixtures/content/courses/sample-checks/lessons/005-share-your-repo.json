@@ -1,0 +1,36 @@
+{
+ "id": "005-share-your-repo",
+ "course": "sample-checks",
+ "chapter": 1,
+ "chapterTitle": "Special checks",
+ "number": 5,
+ "lessonInChapter": 5,
+ "title": "Share your repo",
+ "source": null,
+ "kind": "mixed",
+ "content": "Publish the project and describe it. The CLI cannot check these steps.\n",
+ "videos": [],
+ "quiz": [],
+ "challenge": {
+  "language": "go",
+  "files": {
+   "starter": [],
+   "solution": [],
+   "tests": []
+  },
+  "run": {
+   "setup": [],
+   "test": []
+  },
+  "expectedOutput": null,
+  "expectedCommand": null,
+  "notes": [
+   "Fixture lesson. Written for Lentera tests, not course content."
+  ],
+  "weakTest": false,
+  "truncatedTest": false,
+  "projectDir": null,
+  "projectFiles": [],
+  "cliChecks": "Paste the link to the repository."
+ }
+}

@@ -1,0 +1,41 @@
+#!/bin/bash
+# lentera-sandbox-image [BASE]: make lentera-runner:latest from the public base
+# image and the private course helpers (LEN-119).
+#
+# GitHub Actions builds the base image. The helpers are course content, so they
+# are added here and never leave the server. It does nothing when the base and
+# the helpers did not change.
+set -euo pipefail
+
+base_file=/etc/lentera/runner-base
+helpers=/srv/lentera/materials/offline/assets/test_helpers
+
+base=${1:-$(cat "$base_file" 2>/dev/null || true)}
+if [ -z "$base" ]; then
+	echo "sandbox image: no base image yet"
+	exit 0
+fi
+
+context=$(mktemp -d)
+trap 'rm -rf "$context"' EXIT
+mkdir "$context/helpers"
+find "$helpers" -maxdepth 1 -type f \( -name '*.js' -o -name '*.ts' -o -name '*.h' -o -name '*.c' -o -name '*.py' -o -name '*.json' \) \
+	-exec cp {} "$context/helpers/" \;
+source="$base $(cd "$context/helpers" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)"
+
+if [ "$(docker image inspect --format '{{index .Config.Labels "lentera.source"}}' lentera-runner:latest 2>/dev/null)" = "$source" ]; then
+	echo "sandbox image: no change"
+	exit 0
+fi
+
+printf 'FROM %s\nCOPY helpers/ /opt/lentera/helpers/\n' "$base" >"$context/Dockerfile"
+docker build --pull --quiet --label "lentera.source=$source" --tag lentera-runner:latest "$context"
+echo "$base" >"$base_file"
+
+# The worker starts new sandboxes from the new image at the next run.
+active=$(systemctl is-active lentera-worker || true)
+systemctl stop lentera-worker
+docker rm -f lentera-sandbox lentera-sandbox-net lentera-sandbox-proxy 2>/dev/null || true
+if [ "$active" = active ]; then systemctl start lentera-worker; fi
+docker image prune -f >/dev/null
+echo "sandbox image: built from $base"

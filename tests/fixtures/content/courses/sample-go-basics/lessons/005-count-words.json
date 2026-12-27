@@ -1,0 +1,66 @@
+{
+ "id": "005-count-words",
+ "course": "sample-go-basics",
+ "chapter": 2,
+ "chapterTitle": "Loops",
+ "number": 5,
+ "lessonInChapter": 2,
+ "title": "Count words",
+ "kind": "mixed",
+ "source": null,
+ "content": "Complete `count_words` in Python, then answer the quiz.\n",
+ "videos": [],
+ "quiz": [
+  {
+   "question": "What does str.split() with no argument split on?",
+   "options": [
+    "Commas",
+    "Any run of whitespace",
+    "Single spaces only"
+   ],
+   "answerIndex": 1
+  }
+ ],
+ "challenge": {
+  "language": "python",
+  "files": {
+   "starter": [
+    {
+     "name": "main.py",
+     "language": "python",
+     "content": "def count_words(text):\n    # TODO: return the number of words in text\n    return 0\n"
+    }
+   ],
+   "solution": [
+    {
+     "name": "main.py",
+     "language": "python",
+     "content": "def count_words(text):\n    return len(text.split())\n"
+    }
+   ],
+   "tests": [
+    {
+     "name": "main_test.py",
+     "language": "python",
+     "content": "from main import count_words\n\n\ndef test_count_words():\n    assert count_words(\"\") == 0\n    assert count_words(\"lamp\") == 1\n    assert count_words(\"a lamp in the dark\") == 5\n    assert count_words(\"  extra   spaces  \") == 2\n"
+    }
+   ]
+  },
+  "run": {
+   "setup": [],
+   "test": [
+    "python -m pytest main_test.py -s"
+   ]
+  },
+  "expectedOutput": null,
+  "expectedCommand": null,
+  "notes": [
+   "Fixture lesson. Written for Lentera tests, not course content."
+  ],
+  "weakTest": false,
+  "truncatedTest": false,
+  "projectDir": null,
+  "projectFiles": [],
+  "cliChecks": null
+ }
+}

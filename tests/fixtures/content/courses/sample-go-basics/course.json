@@ -1,0 +1,26 @@
+{
+ "slug": "sample-go-basics",
+ "title": "Sample Go Basics",
+ "language": "go",
+ "source": null,
+ "chapters": [
+  {
+   "number": 1,
+   "title": "Getting started",
+   "lessons": [
+    "001-welcome",
+    "002-variables-quiz",
+    "003-print-greeting"
+   ]
+  },
+  {
+   "number": 2,
+   "title": "Loops",
+   "lessons": [
+    "004-sum-a-slice",
+    "005-count-words",
+    "006-local-project"
+   ]
+  }
+ ]
+}

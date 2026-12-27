@@ -1,0 +1,37 @@
+#!/bin/bash
+# lentera-content-sync: install new course content from Google Drive (LEN-119).
+# lentera-content-sync.timer starts it every 10 minutes. It installs a new
+# version only when content:check passes.
+set -euo pipefail
+
+export RCLONE_CONFIG=/etc/lentera/rclone.conf
+remote=content:
+live=/srv/lentera/materials
+state=/srv/lentera/content.sha256
+
+exec 9>/run/lentera-deploy.lock
+flock -w 600 9
+
+want=$(rclone cat "${remote}content.sha256")
+if [ "$want" = "$(cat "$state" 2>/dev/null || true)" ]; then exit 0; fi
+
+work=$(mktemp -d /srv/lentera/new.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+rclone copyto "${remote}content.tar.gz" "$work/content.tar.gz"
+(cd "$work" && echo "$want" | sha256sum --check --quiet)
+tar -xzf "$work/content.tar.gz" -C "$work" --no-same-owner
+chmod 0755 "$work"
+chmod -R u=rwX,go=rX "$work/materials"
+
+(cd /var/lib/lentera && sudo -u lentera env $(grep -v '^#' /etc/lentera/env | xargs) \
+	APP_BASE_PATH=/var/lib/lentera HOME=/var/lib/lentera \
+	CONTENT_DIR="$work/materials/lms-data" MEDIA_DIR="$work/materials" MATERIALS_DIR="$work/materials" \
+	/opt/lentera/lentera content:check | tail -2)
+
+rm -rf "$live.old"
+if [ -e "$live" ]; then mv "$live" "$live.old"; fi
+mv "$work/materials" "$live"
+systemctl restart lentera lentera-worker
+/usr/local/sbin/lentera-sandbox-image
+echo "$want" >"$state"
+echo "content: installed ${want%% *}"

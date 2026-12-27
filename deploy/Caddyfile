@@ -1,0 +1,9 @@
+# Replace lentera.example.com with your domain. Its DNS A/AAAA record must
+# point to this server. Caddy gets and renews the TLS certificate.
+lentera.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8000 {
+		# The tutor sends its answer as a stream (server-sent events).
+		flush_interval -1
+	}
+}

@@ -1,0 +1,71 @@
+#!/bin/bash
+# lentera-deploy TAG: install one GitHub release of Lentera (LEN-119).
+#
+# GitHub Actions calls it over SSH with a key that can run only this script.
+# If the new version does not answer, the old binary comes back.
+set -euo pipefail
+
+repo=underworld14/lentera
+tag=${1:-}
+if ! [[ $tag =~ ^build-[0-9]{14}-[0-9a-f]{12}$ ]]; then
+	echo "deploy: not a release tag" >&2
+	exit 2
+fi
+
+exec 9>/run/lentera-deploy.lock
+flock -w 600 9
+
+app=/opt/lentera
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+lentera() {
+	(cd /var/lib/lentera && sudo -u lentera env $(grep -v '^#' /etc/lentera/env | xargs) \
+		APP_BASE_PATH=/var/lib/lentera HOME=/var/lib/lentera "$app/lentera" "$@")
+}
+
+healthy() {
+	local host
+	host=$(sed -n 's#^APP_URL=https\{0,1\}://##p' /etc/lentera/env)
+	for _ in $(seq 1 30); do
+		if curl -fsS -m 5 -o /dev/null -H "Host: $host" http://127.0.0.1:8000/up 2>/dev/null; then return 0; fi
+		sleep 1
+	done
+	return 1
+}
+
+echo "deploy: $tag"
+cd "$work"
+for f in lentera-linux-amd64.tar.gz SHA256SUMS runner-base.txt; do
+	curl -fsSL --retry 5 --retry-all-errors -o "$f" "https://github.com/$repo/releases/download/$tag/$f"
+done
+sha256sum --check --quiet SHA256SUMS
+base=$(cat runner-base.txt)
+if ! [[ $base =~ ^ghcr\.io/$repo-runner:[0-9a-f]{16}$ ]]; then
+	echo "deploy: not a sandbox image of this repo" >&2
+	exit 2
+fi
+mkdir new
+tar -xzf lentera-linux-amd64.tar.gz -C new --no-same-owner
+
+systemctl start lentera-backup
+systemctl stop lentera-worker lentera-scheduler.timer
+cp -p "$app/lentera" "$app/lentera.prev"
+install -m 0755 new/lentera "$app/lentera.new"
+mv "$app/lentera.new" "$app/lentera"
+
+if lentera migrate --force && systemctl restart lentera && healthy; then
+	rsync -a --delete new/cli/ "$app/cli/"
+	systemctl start lentera-worker lentera-scheduler.timer
+else
+	echo "deploy: the new version does not answer. The old binary comes back" >&2
+	mv "$app/lentera.prev" "$app/lentera"
+	systemctl restart lentera
+	systemctl start lentera-worker lentera-scheduler.timer
+	healthy && echo "deploy: the old version answers again" >&2
+	exit 1
+fi
+
+/usr/local/sbin/lentera-sandbox-image "$base"
+echo "$tag" >"$app/VERSION"
+echo "deploy: done"

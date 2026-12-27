@@ -1,0 +1,16 @@
+#!/bin/sh
+# Prepares the tmpfs folders, then runs the command (sleep infinity).
+# The runs use another user (runner). The shared folders are sticky, so a
+# run cannot change or delete a file that it did not make. The Go cache
+# from the image is too large for the tmpfs, so the tmpfs gets links to its
+# files: runs read them and add new files; the runner deletes the files that
+# a run adds after each run. trim.txt holds a time far ahead, so Go never
+# trims the linked entries (their files keep the image build time).
+set -eu
+mkdir -p -m 1777 /tmp/home /tmp/gopath
+if [ ! -d /tmp/gocache ] && [ -d /opt/gocache ]; then
+	cp -rs /opt/gocache /tmp/gocache
+	find /tmp/gocache -type d -exec chmod 1777 {} +
+fi
+touch /tmp/.ready
+exec "$@"

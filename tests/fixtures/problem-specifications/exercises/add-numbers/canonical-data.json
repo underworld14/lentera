@@ -1,0 +1,15 @@
+{
+  "exercise": "add-numbers",
+  "cases": [
+    {
+      "description": "small numbers",
+      "cases": [
+        {"uuid": "a1", "description": "one and two", "property": "addTwo", "input": {"first": 1, "second": 2}, "expected": 3},
+        {"uuid": "a2", "description": "old zero case", "property": "addTwo", "input": {"first": 0, "second": 0}, "expected": 1},
+        {"uuid": "a3", "reimplements": "a2", "description": "zero and zero", "property": "addTwo", "input": {"first": 0, "second": 0}, "expected": 0}
+      ]
+    },
+    {"uuid": "a4", "description": "negative numbers", "property": "addTwo", "input": {"first": -4, "second": 1}, "expected": -3},
+    {"uuid": "a5", "description": "no text", "property": "addTwo", "input": {"first": 1, "second": 1}, "expected": {"error": "not used"}}
+  ]
+}

@@ -1,0 +1,58 @@
+[
+ {
+  "courseSlug": "sample-go-basics",
+  "lessonId": "001-welcome",
+  "title": "Welcome",
+  "chapterTitle": "Getting started",
+  "kind": "reading"
+ },
+ {
+  "courseSlug": "sample-go-basics",
+  "lessonId": "002-variables-quiz",
+  "title": "Variables quiz",
+  "chapterTitle": "Getting started",
+  "kind": "quiz"
+ },
+ {
+  "courseSlug": "sample-go-basics",
+  "lessonId": "003-print-greeting",
+  "title": "Print a greeting",
+  "chapterTitle": "Getting started",
+  "kind": "challenge"
+ },
+ {
+  "courseSlug": "sample-go-basics",
+  "lessonId": "004-sum-a-slice",
+  "title": "Sum a slice",
+  "chapterTitle": "Loops",
+  "kind": "challenge"
+ },
+ {
+  "courseSlug": "sample-go-basics",
+  "lessonId": "005-count-words",
+  "title": "Count words",
+  "chapterTitle": "Loops",
+  "kind": "mixed"
+ },
+ {
+  "courseSlug": "sample-go-basics",
+  "lessonId": "006-local-project",
+  "title": "Local project",
+  "chapterTitle": "Loops",
+  "kind": "project"
+ },
+ {
+  "courseSlug": "sample-checks",
+  "lessonId": "001-print-total",
+  "title": "Print a total",
+  "chapterTitle": "Special checks",
+  "kind": "challenge"
+ },
+ {
+  "courseSlug": "sample-checks",
+  "lessonId": "002-parse-config",
+  "title": "Parse a config line",
+  "chapterTitle": "Special checks",
+  "kind": "challenge"
+ }
+]

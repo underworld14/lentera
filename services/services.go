@@ -111,7 +111,7 @@ func New(env *config.Env, app *laravel.App) Services {
 func sandbox(env *config.Env) *runner.Pair {
 	image := env.String("RUNNER_IMAGE", "lentera-runner:latest")
 	name := env.String("SANDBOX_CONTAINER", "lentera-sandbox")
-	memory := env.String("SANDBOX_MEMORY", "512m")
+	memory := env.String("SANDBOX_MEMORY", "1024m")
 	pids := env.Int("SANDBOX_PIDS", 256)
 	return &runner.Pair{
 		Offline: &runner.Docker{Image: image, Container: name, Memory: memory, PIDs: pids},

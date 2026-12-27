@@ -24,7 +24,7 @@ type Docker struct {
 	Binary    string // default "docker"
 	Image     string // default "lentera-runner:latest"
 	Container string // default "lentera-sandbox"
-	Memory    string // default "512m"
+	Memory    string // default "1024m"
 	PIDs      int    // default 256
 	TimeLimit time.Duration
 	// OutputLimit is the number of output bytes that a run keeps.
@@ -68,7 +68,10 @@ func (d *Docker) RunArgs() []string {
 	if pids <= 0 {
 		pids = 256
 	}
-	memory := or(d.Memory, "512m")
+	// The Go linker reads about 500 MB of cached packages for a Laravel
+	// lesson. With 512m, a server with a slow disk reads them again and
+	// again, and the run reaches the time limit (LEN-130).
+	memory := or(d.Memory, "1024m")
 	args := []string{"run", "--detach", "--name", d.container(),
 		"--label", "lentera.sandbox=1"}
 	if d.Proxy == nil {

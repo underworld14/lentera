@@ -69,7 +69,7 @@ tests/fixtures/content/   sample course for tests
 4. The worker runs `docker exec` in `/work/<run-id>`. It saves the result and gives XP on the first pass only.
 5. The stream sends `passed` or `failed`.
 
-Sandbox limits: `--network none` (the network sandbox: an internal network and the allowlist proxy), `--memory 512m`, `--pids-limit 256`, `--read-only` with tmpfs. Each run: non-root user, `timeout -s KILL 10s`, `prlimit`, 64 KB output cap (head and tail), setup output only on a setup error, kill the process group, delete the folder. Job options: 2 tries, 90 s timeout.
+Sandbox limits: `--network none` (the network sandbox: an internal network and the allowlist proxy), `--memory 1024m`, `--pids-limit 256`, `--read-only` with tmpfs. Each run: non-root user, `timeout -s KILL 10s`, `prlimit`, 64 KB output cap (head and tail), setup output only on a setup error, kill the process group, delete the folder. Job options: 2 tries, 90 s timeout.
 
 ## Users and roles
 

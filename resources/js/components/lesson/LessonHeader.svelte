@@ -11,8 +11,8 @@
     import type { CourseChapter } from '@/types/course';
     import type { SharedProps } from '@/types/shared';
 
-    // The header of a lesson page. The chapter title opens a menu of the
-    // lessons in the chapter. actions are more buttons, such as Ask tutor.
+    // The header of a lesson page. The chapter and lesson titles open a menu of
+    // the lessons in the chapter. actions are more buttons, such as Ask tutor.
     let {
         course,
         lesson,
@@ -21,7 +21,7 @@
         actions,
     }: {
         course: { slug: string; title: string };
-        lesson: { id: string };
+        lesson: { id: string; title: string };
         chapter: CourseChapter;
         openSearch: () => void;
         actions?: Snippet;
@@ -55,7 +55,13 @@
                 class="-mx-1.5 inline-flex max-w-full min-w-0 items-center gap-1 self-start rounded-md px-1.5 text-sm font-semibold transition-colors hover:bg-muted data-[state=open]:bg-muted"
                 data-testid="lesson-menu"
             >
-                <span class="truncate">{chapter.title}</span>
+                {#if chapter.title !== lesson.title}
+                    <!-- A phone or tablet has room for one title only. The big shrink value cuts
+                         the chapter title before the lesson title. -->
+                    <span class="min-w-6 shrink-[99999] truncate max-lg:hidden">{chapter.title}</span>
+                    <span class="flex-none max-lg:hidden">-</span>
+                {/if}
+                <span class="truncate">{lesson.title}</span>
                 <ChevronDown class="size-4 flex-none text-muted-foreground" aria-hidden="true" />
             </DropdownMenu.Trigger>
             <DropdownMenu.Content
